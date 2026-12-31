@@ -7,6 +7,8 @@ import 'package:sqflite/sqflite.dart';
 import 'backup.dart';
 import 'home.dart';
 import 'quick_add.dart';
+import 'reminder.dart';
+import 'wallet.dart';
 
 const expenseCategories = [
   'Food',
@@ -268,8 +270,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _runTool(String action) async {
+    try {
+      final message = action == 'reminder'
+          ? await chooseReminder(context)
+          : await checkWallet(context, _expenses);
+      if (action == 'wallet') await _loadExpenses();
+      if (message != null && mounted) _showMessage(message);
+    } catch (error) {
+      debugPrint('$action error: $error');
+      if (mounted) _showMessage('That did not work.');
+    }
+  }
+
   Future<void> _onMenu(String action) async {
     if (action == 'budget') return _setBudget();
+    if (action == 'reminder' || action == 'wallet') return _runTool(action);
 
     try {
       if (action == 'restore') {
@@ -353,6 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadBudget();
     _loadDue();
     _loadMonthCount();
+    restoreReminder();
   }
 
   int _monthCount = 6;
@@ -606,6 +623,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onSelected: _onMenu,
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'budget', child: Text('Budget')),
+              PopupMenuItem(value: 'wallet', child: Text('Wallet check')),
+              PopupMenuItem(value: 'reminder', child: Text('Daily reminder')),
               PopupMenuItem(value: 'backup', child: Text('Back up')),
               PopupMenuItem(value: 'restore', child: Text('Restore')),
               PopupMenuItem(value: 'csv', child: Text('Export CSV')),
