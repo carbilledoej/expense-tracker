@@ -15,6 +15,7 @@ import 'goals.dart';
 import 'goals_data.dart';
 import 'home.dart';
 import 'home_widget.dart';
+import 'look_screen.dart';
 import 'mascot.dart';
 import 'motion.dart';
 import 'quick_add.dart';
@@ -209,6 +210,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+
+  Future<void> _openLook() => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const LookScreen()),
+      );
 
   Widget _budgetPrompt() {
     final now = DateTime.now();
@@ -660,7 +666,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return ScrollPage(
       children: [
         HeaderArea(
-          color: colors.expenses,
           child: Column(
             children: [
               _monthPicker(colors),
@@ -789,22 +794,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? _budgetPrompt()
           : null,
       onBudget: _setBudget,
+      onMascot: _openLook,
       monthCount: _monthCount,
       onMonthCount: _setMonthCount,
     );
   }
 
-  /// The app bar. Its color fades together with the screen below it.
+  /// The app bar. Its color fades when the season changes.
   PreferredSizeWidget _appBar(AppColors colors) {
-    final header = [colors.home, colors.expenses, colors.goals][_tab];
-
     return PreferredSize(
       preferredSize: const Size.fromHeight(kToolbarHeight),
       child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: header),
+        tween: ColorTween(end: colors.header),
         duration: reducedMotion(context) ? Duration.zero : screenChange,
         builder: (context, color, _) => AppBar(
-          title: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
+          // Shrinks on narrow phones, where the icons need the room.
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
+          ),
           titleTextStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: colors.onHeader,
                 fontWeight: FontWeight.w800,
@@ -824,6 +832,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.insights),
               onPressed:
                   _isLoading || _errorMessage != null ? null : _openRecaps,
+            ),
+            IconButton(
+              tooltip: 'Change season theme',
+              icon: const Icon(Icons.palette),
+              onPressed: _openLook,
             ),
             IconButton(
               tooltip: 'Search expenses',

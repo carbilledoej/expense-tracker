@@ -60,7 +60,7 @@ class WelcomeScreen extends StatelessWidget {
         );
 
     return Scaffold(
-      backgroundColor: colors.goals,
+      backgroundColor: colors.header,
       body: SafeArea(
         child: Column(
           children: [

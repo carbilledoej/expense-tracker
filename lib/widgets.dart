@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
+import 'season_scene.dart';
 import 'theme.dart';
 
 class CategoryIcon extends StatelessWidget {
@@ -62,57 +63,86 @@ class ScrollPage extends StatelessWidget {
   }
 }
 
-/// A colored area that continues the app bar, with [child] overlapping it.
+/// A colored area that continues the app bar. [child] hangs over its edge.
 class HeaderArea extends StatelessWidget {
   const HeaderArea({
     super.key,
-    required this.color,
     required this.child,
     this.top,
+    this.sky = false,
   });
-
-  final Color color;
 
   /// Shown on the color, above [child].
   final Widget? top;
   final Widget child;
 
+  /// Also draws the season in the corner, when there is room for it.
+  final bool sky;
+
   @override
   Widget build(BuildContext context) {
-    final area = Stack(
+    return Stack(
       children: [
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: 100,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(36),
-              ),
-            ),
-          ),
+          bottom: 70,
+          child: SeasonScene(sky: sky, ground: sky ? 0.5 : 0.7),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: child,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (top != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 20, 0),
+                child: top,
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: child,
+            ),
+          ],
         ),
       ],
     );
-    if (top == null) return area;
+  }
+}
 
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: color,
-          padding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
-          child: top,
+/// One key of the number pad. Its color and shape follow the season.
+class PadKey extends StatelessWidget {
+  const PadKey({super.key, required this.child, this.onTap, this.onLongPress});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  static Widget label(String text) => Text(
+        text,
+        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.keyEdge,
+        borderRadius: colors.keyRadius,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Material(
+          color: colors.key,
+          borderRadius: colors.keyRadius,
+          child: InkWell(
+            borderRadius: colors.keyRadius,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Center(child: child),
+          ),
         ),
-        area,
-      ],
+      ),
     );
   }
 }

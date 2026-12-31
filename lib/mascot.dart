@@ -177,21 +177,39 @@ class _MascotPainter extends CustomPainter {
 
 /// The character with a speech bubble beside it.
 class MascotSpeech extends StatelessWidget {
-  const MascotSpeech({super.key, required this.mood, required this.message});
+  const MascotSpeech({
+    super.key,
+    required this.mood,
+    required this.message,
+    this.onTap,
+  });
 
   final Mood mood;
   final String message;
 
+  /// When the character is tapped.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      // The bubble stays low, so the scene shows above it.
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Mascot(mood, size: 130, bob: true),
+        Semantics(
+          button: onTap != null,
+          onTap: onTap,
+          onTapHint: onTap == null ? null : 'change the season theme',
+          child: GestureDetector(
+            onTap: onTap,
+            excludeFromSemantics: true,
+            child: Mascot(mood, size: 130, bob: true),
+          ),
+        ),
         const SizedBox(width: 8),
         Flexible(
           child: Container(
-            margin: const EdgeInsets.only(top: 14, bottom: 8),
+            margin: const EdgeInsets.only(top: 14, bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,

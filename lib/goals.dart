@@ -120,7 +120,6 @@ class _GoalsViewState extends State<GoalsView> {
     final page = ScrollPage(
       children: [
         HeaderArea(
-          color: colors.goals,
           child: Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),

@@ -125,7 +125,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Quick Add'),
-        backgroundColor: context.colors.home,
+        backgroundColor: context.colors.header,
         foregroundColor: context.colors.onHeader,
         scrolledUnderElevation: 0,
       ),

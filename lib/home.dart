@@ -22,6 +22,7 @@ class HomeView extends StatelessWidget {
     this.budgetPrompt,
     this.recapCard,
     this.onBudget,
+    this.onMascot,
     required this.monthCount,
     required this.onMonthCount,
     this.favorites = const [],
@@ -49,6 +50,9 @@ class HomeView extends StatelessWidget {
   /// Opens the recap of the month that ended.
   final Widget? recapCard;
   final VoidCallback? onBudget;
+
+  /// Opens the season themes.
+  final VoidCallback? onMascot;
 
   double _sum(Iterable<Expense> items) =>
       items.fold(0, (total, e) => total + e.amount);
@@ -130,13 +134,14 @@ class HomeView extends StatelessWidget {
     return ScrollPage(
       children: [
         HeaderArea(
-          color: colors.home,
+          sky: true,
           top: MascotSpeech(
             mood: mood,
             // Without a budget there is no "left" to talk about.
             message: mood == Mood.happy && limit == null
                 ? 'Nice, today is recorded!'
                 : moodMessage(mood),
+            onTap: onMascot,
           ),
           child: SpendingCard(
             label: 'Spent this month',

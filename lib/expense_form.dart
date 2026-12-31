@@ -185,7 +185,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       decoration: BoxDecoration(
-        color: colors.form,
+        color: colors.header,
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
       ),
       child: Column(
@@ -336,33 +336,20 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     );
   }
 
-  Widget _padKey(AppColors colors, String key) {
-    final radius = BorderRadius.circular(18);
-    return Material(
-      color: colors.key,
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: () => _press(key),
-        // Holding backspace clears the amount.
-        onLongPress: key == backspaceKey
-            ? () => setState(() {
-                  _amount = '';
-                  _replaceAmount = false;
-                })
-            : null,
-        child: Center(
-          child: key == backspaceKey
-              ? const Icon(Icons.backspace_outlined, semanticLabel: 'Delete')
-              : Text(
-                  key,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-        ),
-      ),
+  Widget _padKey(String key) {
+    final isBackspace = key == backspaceKey;
+    return PadKey(
+      onTap: () => _press(key),
+      // Holding backspace clears the amount.
+      onLongPress: isBackspace
+          ? () => setState(() {
+                _amount = '';
+                _replaceAmount = false;
+              })
+          : null,
+      child: isBackspace
+          ? const Icon(Icons.backspace_outlined, semanticLabel: 'Delete')
+          : PadKey.label(key),
     );
   }
 
@@ -381,7 +368,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
               color: colors.onHeader,
               fontWeight: FontWeight.w800,
             ),
-        backgroundColor: colors.form,
+        backgroundColor: colors.header,
         foregroundColor: colors.onHeader,
         scrolledUnderElevation: 0,
         actions: [
@@ -458,7 +445,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                             '1', '2', '3', '4', '5', '6',
                             '7', '8', '9', '.', '0', backspaceKey,
                           ])
-                            _padKey(colors, key),
+                            _padKey(key),
                         ],
                       ),
                     ),

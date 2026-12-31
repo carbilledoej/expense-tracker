@@ -24,7 +24,7 @@ class RecapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: context.colors.today,
+      color: context.colors.key,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
         child: Row(
@@ -52,7 +52,7 @@ class RecapCard extends StatelessWidget {
 AppBar _recapBar(BuildContext context, String title) {
   return AppBar(
     title: Text(title),
-    backgroundColor: context.colors.goals,
+    backgroundColor: context.colors.header,
     foregroundColor: context.colors.onHeader,
     scrolledUnderElevation: 0,
   );
