@@ -21,6 +21,11 @@ import 'theme.dart';
 import 'wallet.dart';
 import 'widgets.dart';
 
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -46,13 +51,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  String get _monthLabel {
-    const names = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    return '${names[_month.month - 1]} ${_month.year}';
-  }
+  String get _monthLabel => '${_monthNames[_month.month - 1]} ${_month.year}';
 
   // One budget applies to every month. It is kept in a small text file,
   // so the expense database does not change.
@@ -81,6 +80,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (text == null || !mounted) return;
 
     await _saveBudget(text);
+    await _answerBudget();
+  }
+
+  // The last month when the user answered the budget question on Home.
+  // Null until it is loaded.
+  String? _answeredMonth;
+
+  bool get _askBudget =>
+      _answeredMonth != null &&
+      _answeredMonth != Template.monthKey(DateTime.now());
+
+  Future<File> get _answeredFile async =>
+      File(p.join(await getDatabasesPath(), 'budget_asked.txt'));
+
+  Future<void> _loadAnswered() async {
+    try {
+      final file = await _answeredFile;
+      final month = await file.exists() ? await file.readAsString() : '';
+      if (mounted) setState(() => _answeredMonth = month);
+    } catch (error) {
+      debugPrint('Budget question loading error: $error');
+    }
+  }
+
+  /// Hides the budget question until next month.
+  Future<void> _answerBudget() async {
+    final month = Template.monthKey(DateTime.now());
+    if (mounted) setState(() => _answeredMonth = month);
+    try {
+      await (await _answeredFile).writeAsString(month);
+    } catch (error) {
+      debugPrint('Budget question saving error: $error');
+    }
+  }
+
+  Widget _budgetPrompt() {
+    final now = DateTime.now();
+    final last = DateTime(now.year, now.month - 1);
+    return BudgetPrompt(
+      month: _monthNames[now.month - 1],
+      lastMonth: _monthNames[last.month - 1],
+      lastSpent: _expenses
+          .where((e) =>
+              e.date.year == last.year && e.date.month == last.month)
+          .fold(0, (sum, e) => sum + e.amount),
+      budget: _budget,
+      formatPeso: _formatPeso,
+      onSet: _setBudget,
+      onDone: _answerBudget,
+    );
   }
 
   Future<void> _saveBudget(String text) async {
@@ -109,7 +158,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _onMenu(String action) async {
-    if (action == 'budget') return _setBudget();
     if (action == 'reminder' || action == 'wallet') return _runTool(action);
 
     try {
@@ -191,11 +239,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadExpenses();
-    _loadBudget();
+    // The question needs to know the budget first.
+    _loadBudget().then((_) => _loadAnswered());
     _loadDue();
     _loadMonthCount();
     _loadNoSpend();
     restoreReminder();
+    // The app can stay open in the background until a new month starts.
+    _lifecycle = AppLifecycleListener(onResume: () => setState(() {}));
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   // Days marked "No spend today" on the Goals tab. Home needs them for
@@ -481,7 +540,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final total = _totalExpenses;
     final budget = _budget;
     final detail = budget == null
-        ? 'Set a budget from the ⋮ menu.'
+        ? 'Tap here to set a budget.'
         : total > budget
             ? '${_formatPeso(total - budget)} over your '
                 '${_formatPeso(budget)} budget'
@@ -500,6 +559,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 budget: budget,
                 detail: detail,
                 formatPeso: _formatPeso,
+                onTap: _setBudget,
               ),
             ],
           ),
@@ -611,6 +671,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         setState(() => _tab = 1);
       },
       dueBills: _due.isEmpty ? null : _dueCard(),
+      budgetPrompt: _askBudget ? _budgetPrompt() : null,
+      onBudget: _setBudget,
       monthCount: _monthCount,
       onMonthCount: _setMonthCount,
     );
@@ -636,6 +698,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           scrolledUnderElevation: 0,
           actions: [
             IconButton(
+              tooltip: 'Monthly budget',
+              icon: const Icon(Icons.savings),
+              onPressed:
+                  _isLoading || _errorMessage != null ? null : _setBudget,
+            ),
+            IconButton(
               tooltip: 'Search',
               icon: const Icon(Icons.search),
               onPressed: _isLoading ? null : _search,
@@ -644,7 +712,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               enabled: !_isLoading && _errorMessage == null,
               onSelected: _onMenu,
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'budget', child: Text('Budget')),
                 PopupMenuItem(value: 'wallet', child: Text('Wallet check')),
                 PopupMenuItem(value: 'reminder', child: Text('Daily reminder')),
                 PopupMenuItem(value: 'backup', child: Text('Back up')),

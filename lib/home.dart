@@ -25,6 +25,8 @@ class HomeView extends StatelessWidget {
     required this.onQuickAdd,
     required this.onSeeAll,
     this.dueBills,
+    this.budgetPrompt,
+    this.onBudget,
     required this.monthCount,
     required this.onMonthCount,
     this.favorites = const [],
@@ -47,6 +49,8 @@ class HomeView extends StatelessWidget {
   final VoidCallback onQuickAdd;
   final VoidCallback onSeeAll;
   final Widget? dueBills;
+  final Widget? budgetPrompt;
+  final VoidCallback? onBudget;
 
   double _sum(Iterable<Expense> items) =>
       items.fold(0, (total, e) => total + e.amount);
@@ -142,7 +146,7 @@ class HomeView extends StatelessWidget {
     final totals = history.map((m) => _sum(_inMonth(m))).toList();
     final highest = totals.fold<double>(0, (a, b) => a > b ? a : b);
 
-    String budgetText = 'Set a budget from the ⋮ menu.';
+    String budgetText = 'Tap here to set a budget.';
     final limit = budget;
     if (limit != null) {
       final left = limit - total;
@@ -185,6 +189,7 @@ class HomeView extends StatelessWidget {
             budget: budget,
             detail: budgetText,
             formatPeso: formatPeso,
+            onTap: onBudget,
           ),
         ),
         Padding(
@@ -192,6 +197,10 @@ class HomeView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (budgetPrompt != null) ...[
+                budgetPrompt!,
+                const SizedBox(height: 12),
+              ],
               Row(
                 spacing: 12,
                 children: [

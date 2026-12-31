@@ -126,7 +126,11 @@ class SpendingCard extends StatelessWidget {
     required this.budget,
     required this.detail,
     required this.formatPeso,
+    this.onTap,
   });
+
+  /// Opens the budget.
+  final VoidCallback? onTap;
 
   final String label;
   final double total;
@@ -139,13 +143,9 @@ class SpendingCard extends StatelessWidget {
     final colors = context.colors;
     final limit = budget;
 
-    return Container(
+    final content = Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
-      decoration: BoxDecoration(
-        color: colors.main,
-        borderRadius: BorderRadius.circular(28),
-      ),
       child: DefaultTextStyle.merge(
         style: TextStyle(
           color: colors.onMain,
@@ -182,6 +182,13 @@ class SpendingCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    final radius = BorderRadius.circular(28);
+    return Material(
+      color: colors.main,
+      borderRadius: radius,
+      child: InkWell(borderRadius: radius, onTap: onTap, child: content),
     );
   }
 }

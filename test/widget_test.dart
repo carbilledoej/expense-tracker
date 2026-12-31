@@ -1,3 +1,4 @@
+import 'package:expense_tracker/budget_dialog.dart';
 import 'package:expense_tracker/expense.dart';
 import 'package:expense_tracker/expense_form.dart';
 import 'package:expense_tracker/goals.dart';
@@ -122,6 +123,41 @@ void main() {
 
     expect(find.text('dashboard'), findsOneWidget);
     expect(find.text(slogan), findsNothing);
+  });
+
+  testWidgets('Budget question fits with and without a budget', (
+    tester,
+  ) async {
+    final taps = <String>[];
+    Widget prompt(double? budget, double lastSpent) => MaterialApp(
+          home: Scaffold(
+            body: BudgetPrompt(
+              month: 'January',
+              lastMonth: 'December',
+              lastSpent: lastSpent,
+              budget: budget,
+              formatPeso: (amount) => 'P${amount.toStringAsFixed(0)}',
+              onSet: () => taps.add('set'),
+              onDone: () => taps.add('done'),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(prompt(null, 0));
+    expect(find.text('Set a budget for January?'), findsOneWidget);
+    await tester.tap(find.text('Set budget'));
+    await tester.tap(find.text('Not now'));
+
+    await tester.pumpWidget(prompt(20000, 3550));
+    expect(
+      find.text('Keep P20000 as your budget for January?'),
+      findsOneWidget,
+    );
+    expect(find.text('You spent P3550 in December.'), findsOneWidget);
+    await tester.tap(find.text('Change'));
+    await tester.tap(find.text('Keep'));
+
+    expect(taps, ['set', 'done', 'set', 'done']);
   });
 
   test('Home mood follows the budget, then the record of today', () {

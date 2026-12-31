@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'mascot.dart';
+
 class BudgetDialog extends StatefulWidget {
   const BudgetDialog({super.key, this.current});
 
@@ -61,6 +63,93 @@ class _BudgetDialogState extends State<BudgetDialog> {
           child: const Text('Save'),
         ),
       ],
+    );
+  }
+}
+
+/// Asks once a month about the budget. It is a card on Home, so it never
+/// stops the user from doing something else first.
+class BudgetPrompt extends StatelessWidget {
+  const BudgetPrompt({
+    super.key,
+    required this.month,
+    required this.lastMonth,
+    required this.lastSpent,
+    required this.budget,
+    required this.formatPeso,
+    required this.onSet,
+    required this.onDone,
+  });
+
+  final String month;
+  final String lastMonth;
+  final double lastSpent;
+  final double? budget;
+  final String Function(double) formatPeso;
+
+  /// Opens the budget dialog.
+  final VoidCallback onSet;
+
+  /// Keeps the budget, or skips it, until next month.
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = budget;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Mascot(Mood.happy, size: 76),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        current == null
+                            ? 'Set a budget for $month?'
+                            : 'Keep ${formatPeso(current)} as your budget '
+                                'for $month?',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        lastSpent > 0
+                            ? 'You spent ${formatPeso(lastSpent)} '
+                                'in $lastMonth.'
+                            : 'It shows how much you can still spend.',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: current == null ? onDone : onSet,
+                  child: Text(current == null ? 'Not now' : 'Change'),
+                ),
+                FilledButton(
+                  onPressed: current == null ? onSet : onDone,
+                  child: Text(current == null ? 'Set budget' : 'Keep'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
