@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'shapes.dart';
+
 /// How long a screen change takes.
 const screenChange = Duration(milliseconds: 250);
 
@@ -128,7 +130,7 @@ class ScreenFade extends StatelessWidget {
   }
 }
 
-/// Confetti that falls once over its area each time [play] becomes true.
+/// Confetti that falls, with a fountain of coins, once each time [play] becomes true.
 /// Taps go through it.
 class Confetti extends StatefulWidget {
   const Confetti({super.key, required this.play});
@@ -208,6 +210,8 @@ class _ConfettiPainter extends CustomPainter {
     final t = progress.value;
     if (t == 0 || t == 1) return;
 
+    _fountain(canvas, size, t);
+
     // The same seed gives every piece the same path in each frame.
     final random = Random(7);
     final fade = ((1 - t) / 0.3).clamp(0.0, 1.0);
@@ -242,6 +246,20 @@ class _ConfettiPainter extends CustomPainter {
         );
       }
       canvas.restore();
+    }
+  }
+
+  /// Coins that shoot up from the middle and fall off the bottom.
+  void _fountain(Canvas canvas, Size size, double t) {
+    const coins = 12;
+    for (var i = 0; i < coins; i++) {
+      final time = t * 1.3 - (i % 4) * 0.08;
+      if (time <= 0) continue;
+      final side = (i / (coins - 1) - 0.5) * 1.1;
+      final up = 1.5 + (i % 3) * 0.2;
+      final y = size.height * (0.6 - up * time + 2.2 * time * time);
+      if (y > size.height + 20) continue;
+      drawCoin(canvas, size.width * (0.5 + side * time), y, 0.65);
     }
   }
 

@@ -18,6 +18,7 @@ import 'home.dart';
 import 'home_widget.dart';
 import 'look_screen.dart';
 import 'mascot.dart';
+import 'money_moments.dart';
 import 'motion.dart';
 import 'quick_add.dart';
 import 'recap.dart';
@@ -523,20 +524,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return result;
   }
 
-  /// Shows a short message, with the character when [mood] is given.
-  void _showMessage(String message, [Mood? mood]) {
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: mood == null
-            ? Text(message)
-            : Row(
-                children: [
-                  Mascot(mood, size: 56),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(message)),
-                ],
-              ),
-      ),
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -551,10 +541,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       if (!mounted) return true;
       _showMonth(result.expense.date);
-      _showMessage(
-        '${moodMessage(Mood.jump)} '
-        '${_formatPeso(result.expense.amount)} saved.',
-        Mood.jump,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: context.colors.header,
+          content: ExpenseSaved(_formatPeso(result.expense.amount)),
+        ),
       );
       return true;
     } catch (error) {

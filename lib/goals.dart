@@ -48,6 +48,9 @@ class _GoalsViewState extends State<GoalsView> {
   int _target = 3;
   bool _loaded = false;
 
+  // Grows with each day marked as no spend, for the coin animation.
+  int _drops = 0;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +84,22 @@ class _GoalsViewState extends State<GoalsView> {
         const SnackBar(content: Text('Failed to save.')),
       );
     }
+  }
+
+  void _toggleNoSpend(String today) {
+    final marking = !_noSpend.contains(today);
+    _change(() {
+      if (marking) {
+        _noSpend.add(today);
+        _drops++;
+      } else {
+        _noSpend.remove(today);
+      }
+    });
+    if (!marking) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Another one for the alkansya!')),
+    );
   }
 
   /// Adds a limit, or edits [current] when given.
@@ -167,6 +186,7 @@ class _GoalsViewState extends State<GoalsView> {
                 ),
                 GoalPath(
                   mood: mood,
+                  drops: _drops,
                   today: now.weekday - 1,
                   recorded: [
                     // Monday to Sunday of this week.
@@ -208,11 +228,7 @@ class _GoalsViewState extends State<GoalsView> {
           const Text('Today is recorded.')
         else
           FilledButton.icon(
-            onPressed: () => _change(() {
-              _noSpend.contains(today)
-                  ? _noSpend.remove(today)
-                  : _noSpend.add(today);
-            }),
+            onPressed: () => _toggleNoSpend(today),
             icon: Icon(
               _noSpend.contains(today) ? Icons.undo : Icons.check,
             ),

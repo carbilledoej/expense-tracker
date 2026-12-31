@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'alkansya.dart';
 import 'mascot.dart';
+import 'money_moments.dart';
 import 'theme.dart';
 
 /// The week as a path from Monday to the alkansya. The friend stands on
@@ -12,6 +12,7 @@ class GoalPath extends StatelessWidget {
     required this.recorded,
     required this.today,
     required this.mood,
+    this.drops = 0,
   });
 
   /// Monday to Sunday.
@@ -20,6 +21,9 @@ class GoalPath extends StatelessWidget {
   /// 0 for Monday.
   final int today;
   final Mood mood;
+
+  /// A coin drops into the alkansya each time this grows.
+  final int drops;
 
   static const _height = 330.0;
   static const _friend = 78.0;
@@ -101,11 +105,7 @@ class GoalPath extends StatelessWidget {
               Positioned(
                 left: end.dx - 52,
                 top: end.dy - 58,
-                child: const Mascot(
-                  Mood.happy,
-                  size: 104,
-                  character: Alkansya(),
-                ),
+                child: SavingAlkansya(size: 104, drops: drops),
               ),
               for (var i = 0; i < 7; i++)
                 Positioned(

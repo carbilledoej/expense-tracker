@@ -4,6 +4,7 @@ import 'budget_history.dart';
 import 'coins.dart';
 import 'expense.dart';
 import 'mascot.dart';
+import 'money_moments.dart';
 import 'motion.dart';
 import 'recap_data.dart';
 import 'season_scene.dart';
@@ -146,6 +147,9 @@ class _RecapScreenState extends State<RecapScreen> {
   // Null until loaded, so a failed load never overwrites the file.
   Savings? _savings;
 
+  // Grows with each amount typed as saved, for the coin animation.
+  int _drops = 0;
+
   @override
   void initState() {
     super.initState();
@@ -183,7 +187,11 @@ class _RecapScreenState extends State<RecapScreen> {
 
     try {
       await widget.save(next);
-      if (mounted) setState(() => _savings = next);
+      if (!mounted) return;
+      setState(() {
+        _savings = next;
+        if (amount != null && amount > 0) _drops++;
+      });
     } catch (error) {
       debugPrint('Savings saving error: $error');
       if (!mounted) return;
@@ -338,15 +346,27 @@ class _RecapScreenState extends State<RecapScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _box(color: context.colors.key, [
-                  _Line(
-                    saved == null
-                        ? 'Actually saved'
-                        : 'Actually saved: ${peso(saved)}',
-                    detail: 'Optional, such as what went into your alkansya',
-                    trailing: TextButton(
-                      onPressed: _savings == null ? null : _setSaved,
-                      child: Text(saved == null ? 'Add amount' : 'Change'),
-                    ),
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: SavingAlkansya(size: 60, drops: _drops),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _Line(
+                          saved == null
+                              ? 'Actually saved'
+                              : 'Actually saved: ${peso(saved)}',
+                          detail: 'Optional, such as what went into your '
+                              'alkansya',
+                          trailing: TextButton(
+                            onPressed: _savings == null ? null : _setSaved,
+                            child:
+                                Text(saved == null ? 'Add amount' : 'Change'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ]),
                 const SectionTitle('Spending'),

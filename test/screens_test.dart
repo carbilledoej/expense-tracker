@@ -3,6 +3,7 @@ import 'package:expense_tracker/expense.dart';
 import 'package:expense_tracker/expense_days.dart';
 import 'package:expense_tracker/goal_path.dart';
 import 'package:expense_tracker/mascot.dart';
+import 'package:expense_tracker/money_moments.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,6 +72,57 @@ void main() {
     expect(coinsFor(50, 100), 5);
     expect(coinsFor(100, 100), maxCoins);
     expect(coinsFor(100, 0), 0);
+  });
+
+  testWidgets('The friend jumps when the coin arrives', (tester) async {
+    Widget message({bool still = false}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: const Material(child: ExpenseSaved('P185')),
+          ),
+        );
+    Mood mood() => tester.widget<Mascot>(find.byType(Mascot)).mood;
+
+    await tester.pumpWidget(message());
+    expect(find.text('P185'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CoinSlot), findsOneWidget);
+    expect(mood(), Mood.happy);
+    await tester.pumpAndSettle();
+    expect(find.byType(CoinSlot), findsNothing);
+    expect(mood(), Mood.jump);
+
+    // With animations turned off there is no coin.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(message(still: true));
+    expect(find.byType(CoinSlot), findsNothing);
+    expect(mood(), Mood.jump);
+  });
+
+  testWidgets('A coin drops into the alkansya only when asked', (
+    tester,
+  ) async {
+    Widget alkansya(int drops) => MaterialApp(
+          home: Center(child: SavingAlkansya(size: 100, drops: drops)),
+        );
+
+    await tester.pumpWidget(alkansya(0));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CoinSlot), findsNothing);
+
+    await tester.pumpWidget(alkansya(1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CoinSlot), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(CoinSlot), findsNothing);
+  });
+
+  testWidgets('The coin piles come to rest', (tester) async {
+    for (var count = 1; count <= maxCoins; count++) {
+      await tester.pumpWidget(MaterialApp(home: CoinPiles(count)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('The path fits a narrow phone on every day', (tester) async {
