@@ -1,0 +1,143 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+
+class CategoryIcon extends StatelessWidget {
+  const CategoryIcon(this.category, {super.key, this.size = 44});
+
+  final String category;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = categoryStyle(category);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: style.color,
+        borderRadius: BorderRadius.circular(size * 0.36),
+      ),
+      child: Icon(style.icon, color: Colors.white, size: size * 0.55),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+/// A colored area that continues the app bar, with [child] overlapping it.
+class HeaderArea extends StatelessWidget {
+  const HeaderArea({super.key, required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 100,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(36),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
+/// The big card with the month's total and the budget bar.
+class SpendingCard extends StatelessWidget {
+  const SpendingCard({
+    super.key,
+    required this.label,
+    required this.total,
+    required this.budget,
+    required this.detail,
+    required this.formatPeso,
+  });
+
+  final String label;
+  final double total;
+  final double? budget;
+  final String detail;
+  final String Function(double) formatPeso;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final limit = budget;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+      decoration: BoxDecoration(
+        color: colors.main,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(
+          color: colors.onMain,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatPeso(total),
+                style: const TextStyle(
+                  fontSize: 38,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (limit != null) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: (total / limit).clamp(0.0, 1.0),
+                minHeight: 16,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: colors.track,
+                color: total > limit ? colors.warning : colors.bar,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(detail),
+          ],
+        ),
+      ),
+    );
+  }
+}

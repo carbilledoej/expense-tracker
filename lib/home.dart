@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
+import 'goals.dart';
+import 'quick_add.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -21,7 +25,14 @@ class HomeView extends StatelessWidget {
     this.dueBills,
     required this.monthCount,
     required this.onMonthCount,
+    this.favorites = const [],
+    this.onFavorite,
+    this.noSpend = const {},
   });
+
+  final List<Template> favorites;
+  final void Function(Template)? onFavorite;
+  final Set<String> noSpend;
 
   final int monthCount;
   final void Function(int) onMonthCount;
@@ -41,8 +52,73 @@ class HomeView extends StatelessWidget {
   Iterable<Expense> _inMonth(DateTime m) => expenses
       .where((e) => e.date.year == m.year && e.date.month == m.month);
 
+  /// A small colored box with a label and a value.
+  Widget _tile(Color color, IconData icon, Color iconColor, String label,
+      String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: iconColor, size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      value,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A round shortcut under Quick Add.
+  Widget _shortcut(Widget icon, String label, VoidCallback onTap) {
+    return SizedBox(
+      width: 76,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              icon,
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final now = DateTime.now();
     final thisMonth = _inMonth(now).toList();
     final total = _sum(thisMonth);
@@ -81,107 +157,155 @@ class HomeView extends StatelessWidget {
       }
     }
 
-    Widget heading(String text) => Padding(
-          padding: const EdgeInsets.only(top: 20, bottom: 8),
-          child: Text(text, style: const TextStyle(fontSize: 20)),
-        );
+    final days = streak(
+      {...expenses.map((e) => dayKey(e.date)), ...noSpend},
+      now,
+    );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+      padding: const EdgeInsets.only(bottom: 96),
       children: [
-        Card(
-          color: Colors.teal,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Spent this month',
-                  style: TextStyle(color: Colors.white),
-                ),
-                Text(
-                  formatPeso(total),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(budgetText, style: const TextStyle(color: Colors.white)),
-              ],
-            ),
+        HeaderArea(
+          color: colors.home,
+          child: SpendingCard(
+            label: 'Spent this month',
+            total: total,
+            budget: budget,
+            detail: budgetText,
+            formatPeso: formatPeso,
           ),
         ),
-        Card(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListTile(
-                leading: const Icon(Icons.today, color: Colors.teal),
-                title: const Text('Today'),
-                trailing: Text(formatPeso(today)),
+              Row(
+                spacing: 12,
+                children: [
+                  _tile(colors.today, Icons.today, const Color(0xFF1E88E5),
+                      'Today', formatPeso(today)),
+                  _tile(colors.streak, Icons.local_fire_department,
+                      const Color(0xFFF2502E), 'Streak',
+                      days == 1 ? '1 day' : '$days days'),
+                ],
               ),
-              if (top.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.trending_up, color: Colors.teal),
-                  title: Text('Top category: ${top.first.key}'),
-                  trailing: Text(formatPeso(top.first.value)),
+              if (top.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: CategoryIcon(top.first.key),
+                    title: const Text('Top category'),
+                    subtitle: Text(top.first.key),
+                    trailing: Text(
+                      formatPeso(top.first.value),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 ),
+              ],
+              if (dueBills != null) ...[
+                const SectionTitle('Bills Due'),
+                dueBills!,
+              ],
+              const SectionTitle('Quick Add'),
+              Row(
+                spacing: 4,
+                // With few favorites, keep the shortcuts together.
+                mainAxisAlignment: favorites.length < 3
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final item in favorites.take(3))
+                    _shortcut(
+                      CategoryIcon(item.category, size: 58),
+                      item.title,
+                      () => onFavorite?.call(item),
+                    ),
+                  _shortcut(
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: colors.card,
+                        borderRadius: BorderRadius.circular(21),
+                      ),
+                      child: const Icon(Icons.more_horiz, size: 32),
+                    ),
+                    favorites.isEmpty ? 'Set up' : 'More',
+                    onQuickAdd,
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(child: SectionTitle('Last $monthCount Months')),
+                  DropdownButton<int>(
+                    value: monthCount,
+                    items: const [3, 6, 12, 24]
+                        .map((n) => DropdownMenuItem(
+                              value: n,
+                              child: Text('$n months'),
+                            ))
+                        .toList(),
+                    onChanged: (n) {
+                      if (n != null) onMonthCount(n);
+                    },
+                  ),
+                ],
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < history.length; i++)
+                      ListTile(
+                        dense: true,
+                        leading: Text(
+                          '${_months[history[i].month - 1]} '
+                          '${history[i].year % 100}',
+                        ),
+                        title: LinearProgressIndicator(
+                          value: highest == 0 ? 0 : totals[i] / highest,
+                        ),
+                        trailing: Text(formatPeso(totals[i])),
+                      ),
+                  ],
+                ),
+              ),
+              const SectionTitle('Latest Expenses'),
+              if (expenses.isEmpty)
+                const Text('No expenses yet. Tap + to add one.'),
+              // The list is already sorted with the newest first.
+              for (final e in expenses.take(5))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CategoryIcon(e.category),
+                  title: Text(
+                    e.title,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text('${e.category} • ${formatDate(e.date)}'),
+                  trailing: Text(
+                    formatPeso(e.amount),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onTap: () => onOpen(e),
+                ),
+              Center(
+                child: TextButton(
+                  onPressed: onSeeAll,
+                  child: const Text('See all expenses'),
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: onQuickAdd,
-          icon: const Icon(Icons.bolt),
-          label: const Text('Quick Add'),
-        ),
-        if (dueBills != null) ...[const SizedBox(height: 8), dueBills!],
-        Row(
-          children: [
-            Expanded(child: heading('Last $monthCount Months')),
-            DropdownButton<int>(
-              value: monthCount,
-              items: const [3, 6, 12, 24]
-                  .map((n) =>
-                      DropdownMenuItem(value: n, child: Text('$n months')))
-                  .toList(),
-              onChanged: (n) {
-                if (n != null) onMonthCount(n);
-              },
-            ),
-          ],
-        ),
-        Card(
-          child: Column(
-            children: [
-              for (var i = 0; i < history.length; i++)
-                ListTile(
-                  dense: true,
-                  leading: Text(
-                    '${_months[history[i].month - 1]} '
-                    '${history[i].year % 100}',
-                  ),
-                  title: LinearProgressIndicator(
-                    value: highest == 0 ? 0 : totals[i] / highest,
-                  ),
-                  trailing: Text(formatPeso(totals[i])),
-                ),
-            ],
-          ),
-        ),
-        heading('Latest Expenses'),
-        if (expenses.isEmpty) const Text('No expenses yet. Tap + to add one.'),
-        // The list is already sorted with the newest first.
-        for (final e in expenses.take(5))
-          ListTile(
-            title: Text(e.title),
-            subtitle: Text('${e.category} • ${formatDate(e.date)}'),
-            trailing: Text(formatPeso(e.amount)),
-            onTap: () => onOpen(e),
-          ),
-        TextButton(onPressed: onSeeAll, child: const Text('See all expenses')),
       ],
     );
   }

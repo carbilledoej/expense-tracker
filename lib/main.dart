@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'dashboard.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,12 +16,9 @@ class ExpenseTrackerApp extends StatelessWidget {
     return MaterialApp(
       title: 'Expense Tracker',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-        ),
-        useMaterial3: true,
-      ),
+      // The phone's light or dark setting picks one of these.
+      theme: buildTheme(AppColors.light, Brightness.light),
+      darkTheme: buildTheme(AppColors.dark, Brightness.dark),
       home: const DashboardScreen(),
     );
   }

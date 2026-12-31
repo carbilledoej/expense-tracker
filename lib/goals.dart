@@ -2,17 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
 import 'goals_data.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
-String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+/// A date without the time, such as 2026-12-31.
+String dayKey(DateTime d) => d.toIso8601String().substring(0, 10);
 
 // Built from year, month and day so it stays correct across clock changes.
 DateTime _daysAgo(DateTime d, int n) => DateTime(d.year, d.month, d.day - n);
 
 /// Days in a row with a record. Today does not break the streak until it ends.
 int streak(Set<String> recorded, DateTime now) {
-  var day = recorded.contains(_day(now)) ? now : _daysAgo(now, 1);
+  var day = recorded.contains(dayKey(now)) ? now : _daysAgo(now, 1);
   var count = 0;
-  while (recorded.contains(_day(day))) {
+  while (recorded.contains(dayKey(day))) {
     count++;
     day = _daysAgo(day, 1);
   }
@@ -91,36 +94,106 @@ class _GoalsViewState extends State<GoalsView> {
     if (!_loaded) return const Center(child: Text('Loading goals...'));
 
     final now = DateTime.now();
-    final today = _day(now);
-    final spent = widget.expenses.map((e) => _day(e.date)).toSet();
+    final today = dayKey(now);
+    final spent = widget.expenses.map((e) => dayKey(e.date)).toSet();
     final days = streak({...spent, ..._noSpend}, now);
 
     // Monday to today. A day with an expense is not a no-spend day.
     final week = [
-      for (var i = 0; i < now.weekday; i++) _day(_daysAgo(now, i)),
+      for (var i = 0; i < now.weekday; i++) dayKey(_daysAgo(now, i)),
     ];
     final done = week
         .where((d) => _noSpend.contains(d) && !spent.contains(d))
         .length;
 
-    Widget heading(String text) => Padding(
-          padding: const EdgeInsets.only(top: 20, bottom: 8),
-          child: Text(text, style: const TextStyle(fontSize: 20)),
-        );
+    final colors = context.colors;
+    final recorded = {...spent, ..._noSpend};
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+      padding: const EdgeInsets.only(bottom: 96),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.local_fire_department,
-                color: Colors.orange, size: 40),
-            title: Text('$days-day streak'),
-            subtitle: const Text(
-              'Record an expense or mark no spend each day.',
+        HeaderArea(
+          color: colors.goals,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.local_fire_department,
+                    color: Color(0xFFF2502E),
+                    size: 56,
+                  ),
+                  Text(
+                    '$days-day streak',
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'Record an expense or mark no spend each day.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      // Monday to Sunday of this week.
+                      for (var i = 0; i < 7; i++)
+                        _dayMark(
+                          colors,
+                          const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                          recorded.contains(
+                            dayKey(_daysAgo(now, now.weekday - 1 - i)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _goalSettings(now, today, spent, done),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dayMark(AppColors colors, String label, bool recorded) {
+    return Expanded(
+      child: Column(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: recorded ? colors.bar : colors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: recorded
+                ? const Icon(Icons.check, size: 22, color: Color(0xFF23263B))
+                : null,
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _goalSettings(
+    DateTime now,
+    String today,
+    Set<String> spent,
+    int done,
+  ) {
+    return [
         const SizedBox(height: 8),
         if (spent.contains(today))
           const Text('Today is recorded.')
@@ -140,7 +213,7 @@ class _GoalsViewState extends State<GoalsView> {
                   : 'No spend today',
             ),
           ),
-        heading('No-Spend Days This Week'),
+        const SectionTitle('No-Spend Days This Week'),
         Card(
           child: ListTile(
             title: Text(
@@ -163,7 +236,7 @@ class _GoalsViewState extends State<GoalsView> {
             ),
           ),
         ),
-        heading('Monthly Limits'),
+        const SectionTitle('Monthly Limits'),
         if (_limits.isEmpty) const Text('No limits yet.'),
         for (final limit in _limits.entries)
           Builder(
@@ -176,7 +249,9 @@ class _GoalsViewState extends State<GoalsView> {
                   .fold<double>(0, (sum, e) => sum + e.amount);
               final over = used > limit.value;
               return Card(
+                margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
+                  leading: CategoryIcon(limit.key),
                   onTap: () => _setLimit(limit),
                   title: Text(over ? '${limit.key}: over limit' : limit.key),
                   subtitle: Column(
@@ -186,7 +261,7 @@ class _GoalsViewState extends State<GoalsView> {
                         value: (used / limit.value).clamp(0.0, 1.0),
                         color: over
                             ? Theme.of(context).colorScheme.error
-                            : Colors.teal,
+                            : null,
                       ),
                       Text(
                         '${widget.formatPeso(used)} of '
@@ -198,11 +273,13 @@ class _GoalsViewState extends State<GoalsView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         tooltip: 'Edit',
                         icon: const Icon(Icons.edit),
                         onPressed: () => _setLimit(limit),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         tooltip: 'Remove',
                         icon: const Icon(Icons.delete),
                         onPressed: () =>
@@ -219,8 +296,7 @@ class _GoalsViewState extends State<GoalsView> {
           icon: const Icon(Icons.add),
           label: const Text('Set a category limit'),
         ),
-      ],
-    );
+    ];
   }
 }
 

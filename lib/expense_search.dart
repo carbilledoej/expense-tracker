@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
+import 'widgets.dart';
 
 class ExpenseSearch extends SearchDelegate<Expense?> {
   ExpenseSearch(this.expenses, this.formatPeso, this.formatDate)
@@ -45,6 +46,7 @@ class ExpenseSearch extends SearchDelegate<Expense?> {
     return ListView(
       children: matches.map((e) {
         return ListTile(
+          leading: CategoryIcon(e.category),
           title: Text(e.title),
           subtitle: Text('${e.category} • ${formatDate(e.date)}'),
           trailing: Text(formatPeso(e.amount)),

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'database.dart';
 import 'expense.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
 /// A saved expense: a favorite, or a monthly bill with a due day.
 class Template {
@@ -123,8 +125,9 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Quick Add'),
-        backgroundColor: Colors.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: context.colors.home,
+        foregroundColor: context.colors.onHeader,
+        scrolledUnderElevation: 0,
       ),
       body: _items.isEmpty
           ? const Center(child: Text('Tap + to save a favorite or bill.'))
@@ -132,10 +135,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               padding: const EdgeInsets.only(bottom: 96),
               children: _items.map((item) {
                 return ListTile(
-                  leading: Icon(
-                    item.dueDay == null ? Icons.star : Icons.event_repeat,
-                    color: Colors.teal,
-                  ),
+                  leading: CategoryIcon(item.category),
                   title: Text(item.title),
                   subtitle: Text(
                     '₱${item.amount.toStringAsFixed(2)} • '

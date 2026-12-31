@@ -11,10 +11,13 @@ import 'expense.dart';
 import 'expense_form.dart';
 import 'expense_search.dart';
 import 'goals.dart';
+import 'goals_data.dart';
 import 'home.dart';
 import 'quick_add.dart';
 import 'reminder.dart';
+import 'theme.dart';
 import 'wallet.dart';
+import 'widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -112,6 +115,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final result = await restoreBackup();
         if (result == null || !mounted) return;
         setState(() => _goalsVersion++);
+        await _loadNoSpend();
 
         // Keep the current budget if one is already set.
         if (_budget == null && result.budget != null) {
@@ -147,7 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const ListTile(title: Text('No expenses this month.')),
             ..._categoryTotals.map(
               (entry) => ListTile(
-                leading: Icon(_categoryIcon(entry.key), color: Colors.teal),
+                leading: CategoryIcon(entry.key),
                 title: Text(entry.key),
                 subtitle: LinearProgressIndicator(
                   value: entry.value / _totalExpenses,
@@ -190,7 +194,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadBudget();
     _loadDue();
     _loadMonthCount();
+    _loadNoSpend();
     restoreReminder();
+  }
+
+  // Days marked "No spend today" on the Goals tab. Home needs them for
+  // the streak.
+  Set<String> _noSpend = {};
+
+  Future<void> _loadNoSpend() async {
+    try {
+      final goals = await loadGoals();
+      if (mounted) setState(() => _noSpend = goals?.noSpend ?? {});
+    } catch (error) {
+      debugPrint('Goals loading error: $error');
+    }
   }
 
   int _monthCount = 6;
@@ -221,12 +239,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   List<Template> _due = [];
+  List<Template> _favorites = [];
 
   Future<void> _loadDue() async {
     try {
       final now = DateTime.now();
-      final due = (await getTemplates()).where((t) => t.isDue(now)).toList();
-      if (mounted) setState(() => _due = due);
+      final all = await getTemplates();
+      if (!mounted) return;
+      setState(() {
+        _due = all.where((t) => t.isDue(now)).toList();
+        _favorites = all.where((t) => t.dueDay == null).toList();
+      });
     } catch (error) {
       debugPrint('Bill loading error: $error');
     }
@@ -312,23 +335,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  IconData _categoryIcon(String category) {
-    switch (category) {
-      case 'Food':
-        return Icons.restaurant;
-      case 'Transportation':
-        return Icons.directions_bus;
-      case 'Shopping':
-        return Icons.shopping_bag;
-      case 'Bills':
-        return Icons.receipt_long;
-      case 'Entertainment':
-        return Icons.movie;
-      default:
-        return Icons.category;
-    }
-  }
-
   Future<FormResult?> _openForm([Expense? expense]) {
     return Navigator.push<FormResult>(
       context,
@@ -400,42 +406,165 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _dueCard() {
     return Card(
-                          child: Column(
-                            children: _due.map((bill) {
-                              return ListTile(
-                                title: Text('${bill.title} is due'),
-                                subtitle: Text(_formatPeso(bill.amount)),
-                                onTap: () => _useTemplate(bill),
-                                leading: const Icon(
-                                  Icons.event_repeat,
-                                  color: Colors.teal,
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () => _skipBill(bill),
-                                      child: const Text('Skip'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => _useTemplate(bill),
-                                      child: const Text('Pay'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
+      child: Column(
+        children: _due.map((bill) {
+          return ListTile(
+            title: Text('${bill.title} is due'),
+            subtitle: Text(_formatPeso(bill.amount)),
+            onTap: () => _useTemplate(bill),
+            leading: CategoryIcon(bill.category),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () => _skipBill(bill),
+                  child: const Text('Skip'),
+                ),
+                FilledButton(
+                  onPressed: () => _useTemplate(bill),
+                  child: const Text('Pay'),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _monthPicker(AppColors colors) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Previous month',
+          color: colors.onHeader,
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () => _showMonth(DateTime(_month.year, _month.month - 1)),
+        ),
+        Expanded(
+          child: Text(
+            _monthLabel,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: colors.onHeader,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Next month',
+          color: colors.onHeader,
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () => _showMonth(DateTime(_month.year, _month.month + 1)),
+        ),
+      ],
+    );
+  }
+
+  Widget _expensesView(AppColors colors) {
+    final total = _totalExpenses;
+    final budget = _budget;
+    final detail = budget == null
+        ? 'Set a budget from the ⋮ menu.'
+        : total > budget
+            ? '${_formatPeso(total - budget)} over your '
+                '${_formatPeso(budget)} budget'
+            : '${_formatPeso(budget - total)} left of ${_formatPeso(budget)}';
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 96),
+      children: [
+        HeaderArea(
+          color: colors.expenses,
+          child: Column(
+            children: [
+              _monthPicker(colors),
+              SpendingCard(
+                label: 'Total expenses',
+                total: total,
+                budget: budget,
+                detail: detail,
+                formatPeso: _formatPeso,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: _quickAdd,
+                    icon: const Icon(Icons.bolt),
+                    label: const Text('Quick Add'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _showCategories,
+                    icon: const Icon(Icons.pie_chart),
+                    label: const Text('Categories'),
+                  ),
+                ],
+              ),
+              const SectionTitle('Expenses'),
+              if (_monthExpenses.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 30),
+                  child: Center(
+                    child: Text('No expenses this month. Tap + to add one.'),
+                  ),
+                )
+              else
+                Card(
+                  child: Column(
+                    children: _monthExpenses.map((expense) {
+                      return ListTile(
+                        onTap: () => _editExpense(expense),
+                        leading: CategoryIcon(expense.category),
+                        title: Text(
+                          expense.title,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(
+                          '${expense.category} • ${_formatDate(expense.date)}',
+                        ),
+                        trailing: Text(
+                          _formatPeso(expense.amount),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                           ),
-                        );
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final header = [colors.home, colors.expenses, colors.goals][_tab];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
-        backgroundColor: Colors.teal,
-        foregroundColor: Colors.white,
+        titleTextStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: colors.onHeader,
+              fontWeight: FontWeight.w800,
+            ),
+        backgroundColor: header,
+        foregroundColor: colors.onHeader,
+        scrolledUnderElevation: 0,
         actions: [
           IconButton(
             tooltip: 'Search',
@@ -494,6 +623,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       formatDate: _formatDate,
                       onOpen: _editExpense,
                       onQuickAdd: _quickAdd,
+                      favorites: _favorites,
+                      onFavorite: _useTemplate,
+                      noSpend: _noSpend,
                       onSeeAll: () {
                         _showMonth(DateTime.now());
                         setState(() => _tab = 1);
@@ -502,167 +634,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       monthCount: _monthCount,
                       onMonthCount: _setMonthCount,
                     )
-                  : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-                  child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Monthly Overview',
-                        style: TextStyle(fontSize: 20),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Previous month',
-                            icon: const Icon(Icons.chevron_left),
-                            onPressed: () => _showMonth(
-                              DateTime(_month.year, _month.month - 1),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              _monthLabel,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 16),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Next month',
-                            icon: const Icon(Icons.chevron_right),
-                            onPressed: () => _showMonth(
-                              DateTime(_month.year, _month.month + 1),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              const Text('Total Expenses'),
-
-                              const SizedBox(height: 10),
-
-                              Text(
-                                _formatPeso(_totalExpenses),
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.teal,
-                                ),
-                              ),
-
-                              if (_budget case final budget?) ...[
-                                const SizedBox(height: 12),
-                                LinearProgressIndicator(
-                                  value: (_totalExpenses / budget)
-                                      .clamp(0.0, 1.0),
-                                  color: _totalExpenses > budget
-                                      ? Theme.of(context).colorScheme.error
-                                      : Colors.teal,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _totalExpenses > budget
-                                      ? '${_formatPeso(_totalExpenses - budget)} over your ${_formatPeso(budget)} budget'
-                                      : '${_formatPeso(budget - _totalExpenses)} left of ${_formatPeso(budget)}',
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          FilledButton.tonalIcon(
-                            onPressed: _quickAdd,
-                            icon: const Icon(Icons.bolt),
-                            label: const Text('Quick Add'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: _showCategories,
-                            icon: const Icon(Icons.pie_chart),
-                            label: const Text('Categories'),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      const Text(
-                        'Expenses',
-                        style: TextStyle(fontSize: 20),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      if (_monthExpenses.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 30,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'No expenses this month. Tap + to add one.',
-                            ),
-                          ),
-                        )
-                      else
-                        Card(
-                          child: Column(
-                            children: _monthExpenses.map((expense) {
-                              return ListTile(
-                                onTap: () => _editExpense(expense),
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      Colors.teal.shade100,
-                                  child: Icon(
-                                    _categoryIcon(
-                                      expense.category,
-                                    ),
-                                    color: Colors.teal.shade800,
-                                  ),
-                                ),
-
-                                title: Text(expense.title),
-
-                                subtitle: Text(
-                                  '${expense.category} • '
-                                  '${_formatDate(expense.date)}',
-                                ),
-
-                                trailing: Text(
-                                  _formatPeso(expense.amount),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                  : _expensesView(colors),
 
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          setState(() => _tab = i);
+          if (i == 0) _loadNoSpend();
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.list), label: 'Expenses'),
@@ -673,6 +652,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: _addExpense,
         tooltip: 'Add Expense',
+        backgroundColor: colors.accent,
+        foregroundColor: colors.onAccent,
         child: const Icon(Icons.add),
       ),
     );
