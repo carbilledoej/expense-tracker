@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
 import 'tarsave.dart';
 
 enum Mood { happy, worried, sad, jump, celebrate, sleepy }
@@ -54,26 +57,100 @@ String moodMessage(Mood mood) {
   };
 }
 
-class Mascot extends StatelessWidget {
+/// Draws the character. It hops when it jumps or celebrates, then rests.
+class Mascot extends StatefulWidget {
   const Mascot(
     this.mood, {
     super.key,
     required this.size,
+    this.bob = false,
     this.character = const Tarsave(),
   });
 
   final Mood mood;
   final double size;
+
+  /// Moves gently up and down for a while in the other moods.
+  final bool bob;
   final Character character;
+
+  @override
+  State<Mascot> createState() => _MascotState();
+}
+
+class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
+  static const _hops = 3;
+  static const _bobs = 4;
+
+  late final AnimationController _controller;
+
+  bool get _hopping =>
+      widget.mood == Mood.jump || widget.mood == Mood.celebrate;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _move();
+  }
+
+  @override
+  void didUpdateWidget(Mascot old) {
+    super.didUpdateWidget(old);
+    if (widget.mood != old.mood || widget.bob != old.bob) _move();
+  }
+
+  void _move() {
+    if (reducedMotion(context) || (!_hopping && !widget.bob)) {
+      _controller.value = 0; // also stops a running move
+      return;
+    }
+    _controller.duration = _hopping
+        ? const Duration(milliseconds: 900) * _hops
+        : const Duration(milliseconds: 2400) * _bobs;
+    _controller.forward(from: 0);
+  }
+
+  /// How far up the character is now.
+  double get _height {
+    if (_hopping) {
+      final t = _controller.value * _hops % 1;
+      final up = t < 0.4 ? t / 0.4 : (1 - t) / 0.6;
+      return Curves.easeInOut.transform(up) * widget.size * 0.07;
+    }
+    final t = _controller.value * _bobs % 1;
+    return (1 - cos(t * 2 * pi)) / 2 * widget.size * 0.035;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: character.name,
+      label: widget.character.name,
       image: true,
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _MascotPainter(character, mood),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(0, -_height),
+          child: child,
+        ),
+        // Drawn once, then only moved.
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size.square(widget.size),
+            painter: _MascotPainter(widget.character, widget.mood),
+          ),
+        ),
       ),
     );
   }
@@ -110,7 +187,7 @@ class MascotSpeech extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Mascot(mood, size: 130),
+        Mascot(mood, size: 130, bob: true),
         const SizedBox(width: 8),
         Flexible(
           child: Container(

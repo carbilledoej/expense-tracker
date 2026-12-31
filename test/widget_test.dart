@@ -4,6 +4,7 @@ import 'package:expense_tracker/goals.dart';
 import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/home.dart';
 import 'package:expense_tracker/mascot.dart';
+import 'package:expense_tracker/motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,9 +36,77 @@ void main() {
       ),
     );
 
+    // Ends only if every animation on Home comes to rest.
+    await tester.pumpAndSettle();
+
     expect(find.text('P150'), findsWidgets);
     expect(find.text('P50 over your P100 budget'), findsOneWidget);
     expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
+  });
+
+  testWidgets('Numbers count from the old value to the new one', (
+    tester,
+  ) async {
+    Widget count(double value, {bool still = false}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: CountUp(value, format: (n) => n.toStringAsFixed(2)),
+          ),
+        );
+    double shown() =>
+        double.parse(tester.widget<Text>(find.byType(Text)).data!);
+
+    await tester.pumpWidget(count(100.25));
+    expect(shown(), 0);
+    await tester.pumpAndSettle();
+    expect(shown(), 100.25);
+
+    await tester.pumpWidget(count(200));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shown(), inExclusiveRange(100.25, 200));
+    await tester.pumpAndSettle();
+    expect(shown(), 200);
+
+    // With animations turned off, the number is there at once.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(count(300, still: true));
+    expect(shown(), 300);
+  });
+
+  testWidgets('Confetti and screen changes do not block taps', (tester) async {
+    final taps = <String>[];
+    Widget screen(String name) => MaterialApp(
+          home: Stack(
+            fit: StackFit.expand,
+            children: [
+              ScreenFade(
+                child: ColoredBox(
+                  key: ValueKey(name),
+                  color: Colors.white,
+                  child: Center(
+                    child: TextButton(
+                      onPressed: () => taps.add(name),
+                      child: Text(name),
+                    ),
+                  ),
+                ),
+              ),
+              const Confetti(play: true),
+            ],
+          ),
+        );
+
+    await tester.pumpWidget(screen('one'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('one'));
+
+    await tester.pumpWidget(screen('two'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('two'));
+
+    expect(taps, ['one', 'two']);
+    await tester.pumpAndSettle();
+    expect(find.text('one'), findsNothing);
   });
 
   test('Home mood follows the budget, then the record of today', () {

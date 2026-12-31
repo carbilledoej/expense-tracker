@@ -14,6 +14,7 @@ import 'goals.dart';
 import 'goals_data.dart';
 import 'home.dart';
 import 'mascot.dart';
+import 'motion.dart';
 import 'quick_add.dart';
 import 'reminder.dart';
 import 'theme.dart';
@@ -154,9 +155,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               (entry) => ListTile(
                 leading: CategoryIcon(entry.key),
                 title: Text(entry.key),
-                subtitle: LinearProgressIndicator(
-                  value: entry.value / _totalExpenses,
-                ),
+                subtitle: FillBar(entry.value / _totalExpenses),
                 trailing: Text(_formatPeso(entry.value)),
               ),
             ),
@@ -488,8 +487,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 '${_formatPeso(budget)} budget'
             : '${_formatPeso(budget - total)} left of ${_formatPeso(budget)}';
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+    return ScrollPage(
       children: [
         HeaderArea(
           color: colors.expenses,
@@ -566,91 +564,116 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _body(AppColors colors) {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+
+    if (_errorMessage != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_errorMessage!),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () {
+                setState(() => _isLoading = true);
+                _loadExpenses();
+              },
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_tab == 1) return _expensesView(colors);
+
+    if (_tab == 2) {
+      return GoalsView(
+        key: ValueKey(_goalsVersion),
+        expenses: _expenses,
+        formatPeso: _formatPeso,
+      );
+    }
+
+    return HomeView(
+      expenses: _expenses,
+      budget: _budget,
+      formatPeso: _formatPeso,
+      formatDate: _formatDate,
+      onOpen: _editExpense,
+      onQuickAdd: _quickAdd,
+      favorites: _favorites,
+      onFavorite: _useTemplate,
+      noSpend: _noSpend,
+      onSeeAll: () {
+        _showMonth(DateTime.now());
+        setState(() => _tab = 1);
+      },
+      dueBills: _due.isEmpty ? null : _dueCard(),
+      monthCount: _monthCount,
+      onMonthCount: _setMonthCount,
+    );
+  }
+
+  /// The app bar. Its color fades together with the screen below it.
+  PreferredSizeWidget _appBar(AppColors colors) {
+    final header = [colors.home, colors.expenses, colors.goals][_tab];
+
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(kToolbarHeight),
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: header),
+        duration: reducedMotion(context) ? Duration.zero : screenChange,
+        builder: (context, color, _) => AppBar(
+          title: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
+          titleTextStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: colors.onHeader,
+                fontWeight: FontWeight.w800,
+              ),
+          backgroundColor: color,
+          foregroundColor: colors.onHeader,
+          scrolledUnderElevation: 0,
+          actions: [
+            IconButton(
+              tooltip: 'Search',
+              icon: const Icon(Icons.search),
+              onPressed: _isLoading ? null : _search,
+            ),
+            PopupMenuButton<String>(
+              enabled: !_isLoading && _errorMessage == null,
+              onSelected: _onMenu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'budget', child: Text('Budget')),
+                PopupMenuItem(value: 'wallet', child: Text('Wallet check')),
+                PopupMenuItem(value: 'reminder', child: Text('Daily reminder')),
+                PopupMenuItem(value: 'backup', child: Text('Back up')),
+                PopupMenuItem(value: 'restore', child: Text('Restore')),
+                PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final header = [colors.home, colors.expenses, colors.goals][_tab];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
-        titleTextStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: colors.onHeader,
-              fontWeight: FontWeight.w800,
-            ),
-        backgroundColor: header,
-        foregroundColor: colors.onHeader,
-        scrolledUnderElevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Search',
-            icon: const Icon(Icons.search),
-            onPressed: _isLoading ? null : _search,
+      appBar: _appBar(colors),
+      body: ScreenFade(
+        // Material, so the tap ripple of list items stays visible.
+        child: Material(
+          key: ValueKey(
+            _isLoading ? 'loading' : _errorMessage != null ? 'error' : _tab,
           ),
-          PopupMenuButton<String>(
-            enabled: !_isLoading && _errorMessage == null,
-            onSelected: _onMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'budget', child: Text('Budget')),
-              PopupMenuItem(value: 'wallet', child: Text('Wallet check')),
-              PopupMenuItem(value: 'reminder', child: Text('Daily reminder')),
-              PopupMenuItem(value: 'backup', child: Text('Back up')),
-              PopupMenuItem(value: 'restore', child: Text('Restore')),
-              PopupMenuItem(value: 'csv', child: Text('Export CSV')),
-            ],
-          ),
-        ],
+          color: colors.background,
+          child: _body(colors),
+        ),
       ),
-
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
-          : _errorMessage != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_errorMessage!),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() {
-                            _isLoading = true;
-                          });
-                          _loadExpenses();
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                )
-              : _tab == 2
-                  ? GoalsView(
-                      key: ValueKey(_goalsVersion),
-                      expenses: _expenses,
-                      formatPeso: _formatPeso,
-                    )
-              : _tab == 0
-                  ? HomeView(
-                      expenses: _expenses,
-                      budget: _budget,
-                      formatPeso: _formatPeso,
-                      formatDate: _formatDate,
-                      onOpen: _editExpense,
-                      onQuickAdd: _quickAdd,
-                      favorites: _favorites,
-                      onFavorite: _useTemplate,
-                      noSpend: _noSpend,
-                      onSeeAll: () {
-                        _showMonth(DateTime.now());
-                        setState(() => _tab = 1);
-                      },
-                      dueBills: _due.isEmpty ? null : _dueCard(),
-                      monthCount: _monthCount,
-                      onMonthCount: _setMonthCount,
-                    )
-                  : _expensesView(colors),
 
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,

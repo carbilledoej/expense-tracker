@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'expense.dart';
 import 'goals.dart';
 import 'mascot.dart';
+import 'motion.dart';
 import 'quick_add.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -55,7 +56,7 @@ class HomeView extends StatelessWidget {
 
   /// A small colored box with a label and a value.
   Widget _tile(Color color, IconData icon, Color iconColor, String label,
-      String value) {
+      double value, String Function(double) format) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -74,8 +75,9 @@ class HomeView extends StatelessWidget {
                   Text(label),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
+                    child: CountUp(
                       value,
+                      format: format,
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -166,8 +168,7 @@ class HomeView extends StatelessWidget {
       recordedToday: recorded.contains(dayKey(now)),
     );
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+    return ScrollPage(
       children: [
         HeaderArea(
           color: colors.home,
@@ -195,10 +196,11 @@ class HomeView extends StatelessWidget {
                 spacing: 12,
                 children: [
                   _tile(colors.today, Icons.today, const Color(0xFF1E88E5),
-                      'Today', formatPeso(today)),
+                      'Today', today, formatPeso),
                   _tile(colors.streak, Icons.local_fire_department,
                       const Color(0xFFF2502E), 'Streak',
-                      days == 1 ? '1 day' : '$days days'),
+                      days.toDouble(),
+                      (n) => n.round() == 1 ? '1 day' : '${n.round()} days'),
                 ],
               ),
               if (top.isNotEmpty) ...[
@@ -278,8 +280,8 @@ class HomeView extends StatelessWidget {
                           '${_months[history[i].month - 1]} '
                           '${history[i].year % 100}',
                         ),
-                        title: LinearProgressIndicator(
-                          value: highest == 0 ? 0 : totals[i] / highest,
+                        title: FillBar(
+                          highest == 0 ? 0 : totals[i] / highest,
                         ),
                         trailing: Text(formatPeso(totals[i])),
                       ),

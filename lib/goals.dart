@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'expense.dart';
 import 'goals_data.dart';
 import 'mascot.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -116,8 +117,7 @@ class _GoalsViewState extends State<GoalsView> {
       recordedToday: recorded.contains(today),
     );
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+    final page = ScrollPage(
       children: [
         HeaderArea(
           color: colors.goals,
@@ -128,8 +128,9 @@ class _GoalsViewState extends State<GoalsView> {
                 children: [
                   Mascot(mood, size: 140),
                   const SizedBox(height: 4),
-                  Text(
-                    '$days-day streak',
+                  CountUp(
+                    days.toDouble(),
+                    format: (n) => '${n.round()}-day streak',
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -173,6 +174,11 @@ class _GoalsViewState extends State<GoalsView> {
           ),
         ),
       ],
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [page, Confetti(play: mood == Mood.celebrate)],
     );
   }
 
@@ -232,9 +238,7 @@ class _GoalsViewState extends State<GoalsView> {
                   ? 'Challenge complete! $done of $_target'
                   : '$done of $_target days',
             ),
-            subtitle: LinearProgressIndicator(
-              value: (done / _target).clamp(0.0, 1.0),
-            ),
+            subtitle: FillBar((done / _target).clamp(0.0, 1.0)),
             trailing: DropdownButton<int>(
               value: _target,
               items: [
@@ -251,6 +255,7 @@ class _GoalsViewState extends State<GoalsView> {
         if (_limits.isEmpty) const Text('No limits yet.'),
         for (final limit in _limits.entries)
           Builder(
+            key: ValueKey(limit.key),
             builder: (context) {
               final used = widget.expenses
                   .where((e) =>
@@ -268,8 +273,8 @@ class _GoalsViewState extends State<GoalsView> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      LinearProgressIndicator(
-                        value: (used / limit.value).clamp(0.0, 1.0),
+                      FillBar(
+                        (used / limit.value).clamp(0.0, 1.0),
                         color: over
                             ? Theme.of(context).colorScheme.error
                             : null,

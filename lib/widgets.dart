@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
 import 'theme.dart';
 
 class CategoryIcon extends StatelessWidget {
@@ -35,6 +36,27 @@ class SectionTitle extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+/// A scrolling screen with room for the + button. Everything stays built, so
+/// scrolling back up does not repeat the animations.
+class ScrollPage extends StatelessWidget {
+  const ScrollPage({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      // Two screens exist together while one fades into the other.
+      primary: false,
+      padding: const EdgeInsets.only(bottom: 96),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
   }
@@ -136,8 +158,9 @@ class SpendingCard extends StatelessWidget {
             Text(label),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                formatPeso(total),
+              child: CountUp(
+                total,
+                format: formatPeso,
                 style: const TextStyle(
                   fontSize: 38,
                   fontWeight: FontWeight.w800,
@@ -146,8 +169,8 @@ class SpendingCard extends StatelessWidget {
             ),
             if (limit != null) ...[
               const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: (total / limit).clamp(0.0, 1.0),
+              FillBar(
+                (total / limit).clamp(0.0, 1.0),
                 minHeight: 16,
                 borderRadius: BorderRadius.circular(8),
                 backgroundColor: colors.track,
