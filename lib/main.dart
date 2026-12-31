@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -195,16 +197,78 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '${names[_month.month - 1]} ${_month.year}';
   }
 
-  final _searchController = TextEditingController();
+  // One budget applies to every month. It is kept in a small text file,
+  // so the expense database does not change.
+  double? _budget;
 
-  String get _query => _searchController.text.trim().toLowerCase();
+  Future<File> get _budgetFile async =>
+      File(p.join(await getDatabasesPath(), 'monthly_budget.txt'));
 
-  // Search looks through all months; otherwise show the selected month.
-  List<Expense> get _visibleExpenses => _query.isEmpty
-      ? _monthExpenses
-      : _expenses
-          .where((e) => e.title.toLowerCase().contains(_query))
-          .toList();
+  Future<void> _loadBudget() async {
+    try {
+      final file = await _budgetFile;
+      if (!await file.exists()) return;
+      final value = double.tryParse(await file.readAsString());
+      if (mounted) setState(() => _budget = value);
+    } catch (error) {
+      debugPrint('Budget loading error: $error');
+    }
+  }
+
+  Future<void> _setBudget() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => BudgetDialog(current: _budget),
+    );
+
+    if (text == null || !mounted) return;
+
+    try {
+      final file = await _budgetFile;
+      // An empty value removes the budget.
+      await file.writeAsString(text);
+      if (mounted) setState(() => _budget = double.tryParse(text));
+    } catch (error) {
+      debugPrint('Budget saving error: $error');
+      if (mounted) _showMessage('Failed to save budget.');
+    }
+  }
+
+  void _showCategories() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text('By Category, $_monthLabel')),
+            if (_categoryTotals.isEmpty)
+              const ListTile(title: Text('No expenses this month.')),
+            ..._categoryTotals.map(
+              (entry) => ListTile(
+                leading: Icon(_categoryIcon(entry.key), color: Colors.teal),
+                title: Text(entry.key),
+                subtitle: LinearProgressIndicator(
+                  value: entry.value / _totalExpenses,
+                ),
+                trailing: Text(_formatPeso(entry.value)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _search() async {
+    final expense = await showSearch<Expense?>(
+      context: context,
+      delegate: ExpenseSearch(_expenses, _formatPeso, _formatDate),
+    );
+
+    if (expense != null && mounted) await _editExpense(expense);
+  }
 
   // Totals per category for the selected month, largest first.
   List<MapEntry<String, double>> get _categoryTotals {
@@ -216,12 +280,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -229,6 +287,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadExpenses();
+    _loadBudget();
   }
 
   Future<void> _loadExpenses() async {
@@ -319,7 +378,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await _loadExpenses();
 
       if (!mounted) return;
-      _searchController.clear();
       _showMonth(result.expense.date);
       _showMessage('Expense saved successfully!');
     } catch (error) {
@@ -364,6 +422,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Expense Tracker'),
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Search',
+            icon: const Icon(Icons.search),
+            onPressed: _isLoading ? null : _search,
+          ),
+        ],
       ),
 
       body: _isLoading
@@ -449,83 +514,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   color: Colors.teal,
                                 ),
                               ),
+
+                              if (_budget case final budget?) ...[
+                                const SizedBox(height: 12),
+                                LinearProgressIndicator(
+                                  value: (_totalExpenses / budget)
+                                      .clamp(0.0, 1.0),
+                                  color: _totalExpenses > budget
+                                      ? Theme.of(context).colorScheme.error
+                                      : Colors.teal,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _totalExpenses > budget
+                                      ? '${_formatPeso(_totalExpenses - budget)} over your ${_formatPeso(budget)} budget'
+                                      : '${_formatPeso(budget - _totalExpenses)} left of ${_formatPeso(budget)}',
+                                ),
+                              ],
                             ],
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
 
-                      if (_categoryTotals.isNotEmpty) ...[
-                        const Text(
-                          'By Category',
-                          style: TextStyle(fontSize: 20),
-                        ),
-                        const SizedBox(height: 12),
-                        Card(
-                          child: Column(
-                            children: _categoryTotals.map((entry) {
-                              return ListTile(
-                                leading: Icon(
-                                  _categoryIcon(entry.key),
-                                  color: Colors.teal,
-                                ),
-                                title: Text(entry.key),
-                                subtitle: LinearProgressIndicator(
-                                  value: entry.value / _totalExpenses,
-                                ),
-                                trailing: Text(_formatPeso(entry.value)),
-                              );
-                            }).toList(),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: _showCategories,
+                            icon: const Icon(Icons.pie_chart),
+                            label: const Text('Categories'),
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'Search by title (all months)',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(Icons.clear),
-                                  onPressed: () =>
-                                      setState(_searchController.clear),
-                                ),
-                          border: const OutlineInputBorder(),
-                        ),
+                          FilledButton.tonalIcon(
+                            onPressed: _setBudget,
+                            icon: const Icon(Icons.savings),
+                            label: const Text('Budget'),
+                          ),
+                        ],
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
 
-                      Text(
-                        _query.isEmpty ? 'Expenses' : 'Search Results',
-                        style: const TextStyle(fontSize: 20),
+                      const Text(
+                        'Expenses',
+                        style: TextStyle(fontSize: 20),
                       ),
 
                       const SizedBox(height: 12),
 
-                      if (_visibleExpenses.isEmpty)
+                      if (_monthExpenses.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: 30,
                           ),
                           child: Center(
                             child: Text(
-                              _query.isEmpty
-                                  ? 'No expenses this month. Tap + to add one.'
-                                  : 'No matching expenses.',
+                              'No expenses this month. Tap + to add one.',
                             ),
                           ),
                         )
                       else
                         Card(
                           child: Column(
-                            children: _visibleExpenses.map((expense) {
+                            children: _monthExpenses.map((expense) {
                               return ListTile(
                                 onTap: () => _editExpense(expense),
                                 leading: CircleAvatar(
@@ -819,6 +871,131 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+// =====================================================
+// BUDGET DIALOG
+// =====================================================
+
+class BudgetDialog extends StatefulWidget {
+  const BudgetDialog({super.key, this.current});
+
+  final double? current;
+
+  @override
+  State<BudgetDialog> createState() => _BudgetDialogState();
+}
+
+class _BudgetDialogState extends State<BudgetDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(
+    text: widget.current?.toStringAsFixed(2) ?? '',
+  );
+
+  String get _value => _controller.text.replaceAll(',', '').trim();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Monthly Budget'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            prefixText: '₱ ',
+            helperText: 'Leave empty to remove the budget',
+          ),
+          validator: (_) {
+            if (_value.isEmpty) return null;
+            final amount = double.tryParse(_value);
+            if (amount == null || !amount.isFinite || amount <= 0) {
+              return 'Enter an amount greater than zero';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, _value);
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+// =====================================================
+// SEARCH
+// =====================================================
+
+class ExpenseSearch extends SearchDelegate<Expense?> {
+  ExpenseSearch(this.expenses, this.formatPeso, this.formatDate)
+      : super(searchFieldLabel: 'Search by title');
+
+  final List<Expense> expenses;
+  final String Function(double) formatPeso;
+  final String Function(DateTime) formatDate;
+
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+        IconButton(
+          tooltip: 'Clear',
+          icon: const Icon(Icons.clear),
+          onPressed: () => query = '',
+        ),
+      ];
+
+  @override
+  Widget buildLeading(BuildContext context) =>
+      BackButton(onPressed: () => close(context, null));
+
+  @override
+  Widget buildSuggestions(BuildContext context) => buildResults(context);
+
+  @override
+  Widget buildResults(BuildContext context) {
+    final text = query.trim().toLowerCase();
+
+    if (text.isEmpty) {
+      return const Center(child: Text('Type a title to search.'));
+    }
+
+    final matches = expenses
+        .where((e) => e.title.toLowerCase().contains(text))
+        .toList();
+
+    if (matches.isEmpty) {
+      return const Center(child: Text('No matching expenses.'));
+    }
+
+    return ListView(
+      children: matches.map((e) {
+        return ListTile(
+          title: Text(e.title),
+          subtitle: Text('${e.category} • ${formatDate(e.date)}'),
+          trailing: Text(formatPeso(e.amount)),
+          onTap: () => close(context, e),
+        );
+      }).toList(),
     );
   }
 }
