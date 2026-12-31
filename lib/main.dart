@@ -195,6 +195,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '${names[_month.month - 1]} ${_month.year}';
   }
 
+  final _searchController = TextEditingController();
+
+  String get _query => _searchController.text.trim().toLowerCase();
+
+  // Search looks through all months; otherwise show the selected month.
+  List<Expense> get _visibleExpenses => _query.isEmpty
+      ? _monthExpenses
+      : _expenses
+          .where((e) => e.title.toLowerCase().contains(_query))
+          .toList();
+
+  // Totals per category for the selected month, largest first.
+  List<MapEntry<String, double>> get _categoryTotals {
+    final totals = <String, double>{};
+    for (final e in _monthExpenses) {
+      totals[e.category] = (totals[e.category] ?? 0) + e.amount;
+    }
+    return totals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -292,6 +319,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await _loadExpenses();
 
       if (!mounted) return;
+      _searchController.clear();
       _showMonth(result.expense.date);
       _showMessage('Expense saved successfully!');
     } catch (error) {
@@ -362,7 +390,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 )
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
                   child: Column(
                     crossAxisAlignment:
                         CrossAxisAlignment.start,
@@ -428,28 +456,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                       const SizedBox(height: 24),
 
-                      const Text(
-                        'Expenses',
-                        style: TextStyle(fontSize: 20),
+                      if (_categoryTotals.isNotEmpty) ...[
+                        const Text(
+                          'By Category',
+                          style: TextStyle(fontSize: 20),
+                        ),
+                        const SizedBox(height: 12),
+                        Card(
+                          child: Column(
+                            children: _categoryTotals.map((entry) {
+                              return ListTile(
+                                leading: Icon(
+                                  _categoryIcon(entry.key),
+                                  color: Colors.teal,
+                                ),
+                                title: Text(entry.key),
+                                subtitle: LinearProgressIndicator(
+                                  value: entry.value / _totalExpenses,
+                                ),
+                                trailing: Text(_formatPeso(entry.value)),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'Search by title (all months)',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () =>
+                                      setState(_searchController.clear),
+                                ),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      Text(
+                        _query.isEmpty ? 'Expenses' : 'Search Results',
+                        style: const TextStyle(fontSize: 20),
                       ),
 
                       const SizedBox(height: 12),
 
-                      if (_monthExpenses.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(
+                      if (_visibleExpenses.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
                             vertical: 30,
                           ),
                           child: Center(
                             child: Text(
-                              'No expenses this month. Tap + to add one.',
+                              _query.isEmpty
+                                  ? 'No expenses this month. Tap + to add one.'
+                                  : 'No matching expenses.',
                             ),
                           ),
                         )
                       else
                         Card(
                           child: Column(
-                            children: _monthExpenses.map((expense) {
+                            children: _visibleExpenses.map((expense) {
                               return ListTile(
                                 onTap: () => _editExpense(expense),
                                 leading: CircleAvatar(
