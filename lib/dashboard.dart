@@ -21,6 +21,7 @@ import 'home_widget.dart';
 import 'look_screen.dart';
 import 'mascot.dart';
 import 'money_moments.dart';
+import 'more.dart';
 import 'motion.dart';
 import 'quick_add.dart';
 import 'recap.dart';
@@ -30,7 +31,6 @@ import 'safe_file.dart';
 import 'theme.dart';
 import 'tour.dart';
 import 'walkthrough.dart';
-import 'wallet.dart';
 import 'widgets.dart';
 
 const _monthNames = [
@@ -303,57 +303,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _runTool(String action) async {
-    try {
-      final message = action == 'reminder'
-          ? await chooseReminder(context)
-          : await checkWallet(context, _expenses);
-      if (action == 'wallet') await _loadExpenses();
-      if (message != null && mounted) _showMessage(message);
-    } catch (error) {
-      debugPrint('$action error: $error');
-      if (mounted) _showMessage('That did not work.');
-    }
+  Future<void> _openMore() async {
+    // More returns true when Help was asked for the tour.
+    final tour = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MoreScreen(
+          expenses: () => _errorMessage == null ? _expenses : null,
+          formatPeso: _formatPeso,
+          onBackUp: () => saveBackup(_expenses, _budget, _budgets),
+          onChanged: _loadExpenses,
+          onRestored: _showRestored,
+        ),
+      ),
+    );
+    if (tour == true) await _startTour();
   }
 
-  Future<void> _onMenu(String action) async {
-    if (action == 'help') return _openHelp();
-    if (action == 'reminder' || action == 'wallet') return _runTool(action);
+  /// Loads everything a restore may have added.
+  Future<void> _showRestored(double? budget) async {
+    if (!mounted) return;
+    setState(() => _goalsVersion++);
+    await _loadNoSpend();
 
-    try {
-      if (action == 'restore') {
-        final result = await restoreBackup();
-        if (result == null || !mounted) return;
-        setState(() => _goalsVersion++);
-        await _loadNoSpend();
-
-        // Keep the current budget if one is already set.
-        if (_budget == null && result.budget != null) {
-          await _saveBudget(result.budget.toString());
-        } else {
-          await _syncBudgets();
-        }
-        await _loadExpenses();
-        await _loadDue();
-        if (mounted) _showMessage('Restored ${result.added} expense(s).');
-        return;
-      }
-
-      final saved = action == 'backup'
-          ? await saveBackup(_expenses, _budget, _budgets)
-          : await exportCsv(_expenses);
-
-      if (saved && mounted) {
-        _showMessage(
-          action == 'backup'
-              ? 'Backup saved: ${_expenses.length} expense(s).'
-              : 'File saved.',
-        );
-      }
-    } catch (error) {
-      debugPrint('Backup error: $error');
-      if (mounted) _showMessage('That did not work. Check the file.');
+    // Keep the current budget if one is already set.
+    if (_budget == null && budget != null) {
+      await _saveBudget(budget.toString());
+    } else {
+      await _syncBudgets();
     }
+    await _loadExpenses();
+    await _loadDue();
   }
 
   void _showCategories() {
@@ -934,25 +914,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             TourTarget(
               TourSpot.more,
-              child: PopupMenuButton<String>(
+              child: IconButton(
                 tooltip: 'Wallet check, reminder, backup and more',
-                enabled: !_isLoading && _errorMessage == null,
-                onSelected: _onMenu,
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'wallet',
-                    child: Text('Wallet check'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'reminder',
-                    child: Text('Daily reminder'),
-                  ),
-                  const PopupMenuItem(value: 'backup', child: Text('Back up')),
-                  const PopupMenuItem(value: 'restore', child: Text('Restore')),
-                  const PopupMenuItem(value: 'csv', child: Text('Export CSV')),
-                  if (_tab == 1)
-                    const PopupMenuItem(value: 'help', child: Text('Help')),
-                ],
+                icon: const Icon(Icons.more_vert),
+                onPressed: _isLoading ? null : _openMore,
               ),
             ),
           ],

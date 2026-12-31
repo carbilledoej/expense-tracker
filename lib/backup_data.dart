@@ -89,6 +89,31 @@ class BackupData {
   }
 }
 
+/// What a restore would add, shown before anything changes.
+class RestorePreview {
+  RestorePreview({
+    required this.data,
+    required List<Expense> onPhone,
+    required List<Template> templates,
+  })  : missing = missingExpenses(onPhone, data.expenses).length,
+        newTemplates = missingTemplates(templates, data.templates).length;
+
+  final BackupData data;
+  final int missing;
+  final int newTemplates;
+
+  int get inFile => data.expenses.length;
+}
+
+/// The favorites and bills of a backup whose title is not on this phone.
+List<Template> missingTemplates(
+  List<Template> onPhone,
+  List<Template> inBackup,
+) {
+  final titles = {for (final t in onPhone) t.title};
+  return inBackup.where((t) => !titles.contains(t.title)).toList();
+}
+
 String _key(Expense e) =>
     jsonEncode([e.title, e.amount, e.category, e.date.toIso8601String()]);
 

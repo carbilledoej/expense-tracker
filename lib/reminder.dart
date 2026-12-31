@@ -8,6 +8,9 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'safe_file.dart';
 
+/// Used when the reminder is switched on.
+const defaultReminder = TimeOfDay(hour: 20, minute: 0);
+
 const _id = 1;
 final _plugin = FlutterLocalNotificationsPlugin();
 bool _ready = false;
@@ -26,7 +29,7 @@ Future<File> get _file async =>
     File(p.join(await getDatabasesPath(), 'reminder.txt'));
 
 /// The saved reminder time, or null when the reminder is off.
-Future<TimeOfDay?> _savedTime() async {
+Future<TimeOfDay?> savedReminder() async {
   final file = await _file;
   if (!await file.exists()) return null;
   return parseTime(await file.readAsString());
@@ -46,7 +49,7 @@ String _timeText(TimeOfDay time) => '${time.hour}:${time.minute}';
 
 /// The reminder for a backup. Null when it is off.
 Future<String?> reminderForBackup() async {
-  final time = await _savedTime();
+  final time = await savedReminder();
   return time == null ? null : _timeText(time);
 }
 
@@ -56,9 +59,7 @@ Future<void> reminderFromBackup(String text) async {
   final time = parseTime(text);
   final file = await _file;
   if (time == null || await file.exists()) return;
-  if (!await _allowed()) return;
-  await _schedule(time);
-  await writeSafely(file, _timeText(time));
+  await setReminder(time);
 }
 
 /// Asks to show notifications, if the phone has not asked before.
@@ -103,56 +104,23 @@ Future<void> _schedule(TimeOfDay time) async {
 /// Call when the app starts.
 Future<void> restoreReminder() async {
   try {
-    final time = await _savedTime();
+    final time = await savedReminder();
     if (time != null) await _schedule(time);
   } catch (error) {
     debugPrint('Reminder error: $error');
   }
 }
 
-/// Lets the user turn the reminder on or off. Returns a message to show.
-Future<String?> chooseReminder(BuildContext context) async {
-  final current = await _savedTime();
-  if (!context.mounted) return null;
-
-  if (current != null) {
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Daily Reminder'),
-        content: Text('On at ${current.format(context)}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, 'off'),
-            child: const Text('Turn off'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, 'change'),
-            child: const Text('Change time'),
-          ),
-        ],
-      ),
-    );
-    if (action == null) return null;
-    if (action == 'off') {
-      await _init();
-      await _plugin.cancel(id: _id);
-      await writeSafely(await _file, '');
-      return 'Reminder turned off.';
-    }
-    if (!context.mounted) return null;
-  }
-
-  final time = await showTimePicker(
-    context: context,
-    initialTime: current ?? const TimeOfDay(hour: 20, minute: 0),
-  );
-  if (time == null || !context.mounted) return null;
-
-  if (!await _allowed()) return 'Allow notifications in your phone settings.';
-
+/// Turns the reminder on. False when notifications are not allowed.
+Future<bool> setReminder(TimeOfDay time) async {
+  if (!await _allowed()) return false;
   await _schedule(time);
   await writeSafely(await _file, _timeText(time));
-  if (!context.mounted) return null;
-  return 'Reminder set for ${time.format(context)}.';
+  return true;
+}
+
+Future<void> turnOffReminder() async {
+  await _init();
+  await _plugin.cancel(id: _id);
+  await writeSafely(await _file, '');
 }

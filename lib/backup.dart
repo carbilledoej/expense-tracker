@@ -75,8 +75,16 @@ Future<bool> saveBackup(
 Future<File> get _dateFile async =>
     File(p.join(await getDatabasesPath(), 'last_backup.txt'));
 
+/// When the last backup was saved. Null before the first one since
+/// version 4.2.
+Future<DateTime?> lastBackupDate() async {
+  final file = await _dateFile;
+  if (!await file.exists()) return null;
+  return DateTime.tryParse(await file.readAsString());
+}
+
 /// Saves a spreadsheet copy. It is for viewing and cannot be restored.
-Future<bool> exportCsv(List<Expense> expenses) {
+Future<bool> exportCsv(List<Expense> expenses, String name) {
   String cell(String value) {
     // Stops a title such as "=1+1" from running as a spreadsheet formula.
     final safe = value.startsWith(RegExp(r'[=+\-@]')) ? "'$value" : value;
@@ -92,18 +100,25 @@ Future<bool> exportCsv(List<Expense> expenses) {
   ];
 
   // The first character tells Excel the file is UTF-8.
-  return _save('expenses_${_today()}.csv', '\uFEFF${rows.join('\r\n')}');
+  return _save(name, '\uFEFF${rows.join('\r\n')}');
 }
 
-/// Adds the expenses in a backup that are not in the database yet.
-/// Nothing is deleted or overwritten. Returns null if the user cancels.
-Future<({int added, double? budget})?> restoreBackup() async {
+/// Lets the user choose a backup and reads all of it. Changes nothing.
+/// Returns null if the user cancels.
+Future<RestorePreview?> pickBackup() async {
   final file = await FilePicker.pickFile();
   if (file == null) return null;
 
-  // Reads the whole file first, so a damaged file changes nothing.
-  final data = BackupData.fromText(utf8.decode(await file.readAsBytes()));
+  return RestorePreview(
+    data: BackupData.fromText(utf8.decode(await file.readAsBytes())),
+    onPhone: await ExpenseDatabase.instance.getExpenses(),
+    templates: await getTemplates(),
+  );
+}
 
+/// Adds the expenses in a backup that are not in the database yet.
+/// Nothing is deleted or overwritten.
+Future<({int added, double? budget})> applyBackup(BackupData data) async {
   final before = await ExpenseDatabase.instance.getExpenses();
   final missing = missingExpenses(before, data.expenses);
   final db = await ExpenseDatabase.instance.database;
@@ -125,9 +140,8 @@ Future<({int added, double? budget})?> restoreBackup() async {
     if (check != null) await saveWallet(check);
   });
 
-  final saved = (await getTemplates()).map((t) => t.title).toSet();
-  for (final t in data.templates) {
-    if (!saved.contains(t.title)) await saveTemplate(t);
+  for (final t in missingTemplates(await getTemplates(), data.templates)) {
+    await saveTemplate(t);
   }
 
   final goals = data.goals;

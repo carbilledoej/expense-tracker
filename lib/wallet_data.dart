@@ -53,6 +53,28 @@ class WalletCheck {
   }
 }
 
+/// The cash of a new check next to what it should be.
+class WalletResult {
+  const WalletResult({
+    required this.start,
+    required this.added,
+    required this.spent,
+    required this.actual,
+  });
+
+  /// The cash at the last check.
+  final double start;
+  final double added;
+  final double spent;
+  final double actual;
+
+  double get expected => start + added - spent;
+
+  /// The cash that is not in the records, in whole centavos. Negative when
+  /// there is more cash than expected.
+  double get missing => ((expected - actual) * 100).round() / 100;
+}
+
 /// The wallet check to save after a restore, or null to leave it as it is.
 ///
 /// Restored expenses get new IDs, so without this, old ones would count as
