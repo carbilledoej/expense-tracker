@@ -8,6 +8,7 @@ import 'mascot.dart';
 import 'motion.dart';
 import 'season_scene.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'widgets.dart';
 
 /// A date without the time, such as 2026-12-31.
@@ -149,52 +150,58 @@ class _GoalsViewState extends State<GoalsView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  // Leaves room for the drawing in the corner.
-                  padding: const EdgeInsets.fromLTRB(20, 4, 104, 0),
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(color: colors.onHeader),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: CountUp(
-                            days.toDouble(),
-                            format: (n) => '${n.round()}-day streak',
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
+                TourTarget(
+                  TourSpot.streak,
+                  child: Padding(
+                    // Leaves room for the drawing in the corner.
+                    padding: const EdgeInsets.fromLTRB(20, 4, 104, 0),
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: colors.onHeader),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: CountUp(
+                              days.toDouble(),
+                              format: (n) => '${n.round()}-day streak',
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          mood == Mood.happy
-                              ? 'Keep it going!'
-                              : moodMessage(mood),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                          Text(
+                            mood == Mood.happy
+                                ? 'Keep it going!'
+                                : moodMessage(mood),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const Text(
-                          'Record an expense or mark no spend each day.',
-                        ),
-                      ],
+                          const Text(
+                            'Record an expense or mark no spend each day.',
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                GoalPath(
-                  mood: mood,
-                  drops: _drops,
-                  today: now.weekday - 1,
-                  recorded: [
-                    // Monday to Sunday of this week.
-                    for (var i = 0; i < 7; i++)
-                      recorded.contains(
-                        dayKey(_daysAgo(now, now.weekday - 1 - i)),
-                      ),
-                  ],
+                TourTarget(
+                  TourSpot.week,
+                  child: GoalPath(
+                    mood: mood,
+                    drops: _drops,
+                    today: now.weekday - 1,
+                    recorded: [
+                      // Monday to Sunday of this week.
+                      for (var i = 0; i < 7; i++)
+                        recorded.contains(
+                          dayKey(_daysAgo(now, now.weekday - 1 - i)),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -225,46 +232,55 @@ class _GoalsViewState extends State<GoalsView> {
     return [
         const SizedBox(height: 8),
         if (spent.contains(today))
-          const Text('Today is recorded.')
+          const TourTarget(
+            TourSpot.noSpend,
+            child: Text('Today is recorded.'),
+          )
         else
-          FilledButton.icon(
-            onPressed: () => _toggleNoSpend(today),
-            icon: Icon(
-              _noSpend.contains(today) ? Icons.undo : Icons.check,
-            ),
-            label: Text(
-              _noSpend.contains(today)
-                  ? 'Undo no spend today'
-                  : 'No spend today',
+          TourTarget(
+            TourSpot.noSpend,
+            child: FilledButton.icon(
+              onPressed: () => _toggleNoSpend(today),
+              icon: Icon(
+                _noSpend.contains(today) ? Icons.undo : Icons.check,
+              ),
+              label: Text(
+                _noSpend.contains(today)
+                    ? 'Undo no spend today'
+                    : 'No spend today',
+              ),
             ),
           ),
         const SectionTitle('No-Spend Days This Week'),
-        Card(
-          child: ListTile(
-            title: Text(
-              done >= _target
-                  ? 'Challenge complete! $done of $_target'
-                  : '$done of $_target days',
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var i = 0; i < _target; i++) CoinSlot(filled: i < done),
-                ],
+        TourTarget(
+          TourSpot.challenge,
+          child: Card(
+            child: ListTile(
+              title: Text(
+                done >= _target
+                    ? 'Challenge complete! $done of $_target'
+                    : '$done of $_target days',
               ),
-            ),
-            trailing: DropdownButton<int>(
-              value: _target,
-              items: [
-                for (var n = 1; n <= 7; n++)
-                  DropdownMenuItem(value: n, child: Text('$n')),
-              ],
-              onChanged: (n) {
-                if (n != null) _change(() => _target = n);
-              },
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 0; i < _target; i++) CoinSlot(filled: i < done),
+                  ],
+                ),
+              ),
+              trailing: DropdownButton<int>(
+                value: _target,
+                items: [
+                  for (var n = 1; n <= 7; n++)
+                    DropdownMenuItem(value: n, child: Text('$n')),
+                ],
+                onChanged: (n) {
+                  if (n != null) _change(() => _target = n);
+                },
+              ),
             ),
           ),
         ),
@@ -324,10 +340,13 @@ class _GoalsViewState extends State<GoalsView> {
               );
             },
           ),
-        TextButton.icon(
-          onPressed: () => _setLimit(),
-          icon: const Icon(Icons.add),
-          label: const Text('Set a category limit'),
+        TourTarget(
+          TourSpot.limits,
+          child: TextButton.icon(
+            onPressed: () => _setLimit(),
+            icon: const Icon(Icons.add),
+            label: const Text('Set a category limit'),
+          ),
         ),
     ];
   }

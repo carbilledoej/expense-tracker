@@ -27,6 +27,7 @@ import 'recap.dart';
 import 'recap_data.dart';
 import 'reminder.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'walkthrough.dart';
 import 'wallet.dart';
 import 'widgets.dart';
@@ -221,10 +222,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MaterialPageRoute(builder: (_) => const LookScreen()),
       );
 
-  Future<void> _openHelp() => Navigator.push<void>(
-        context,
-        MaterialPageRoute(builder: (_) => const HelpScreen()),
-      );
+  Future<void> _openHelp() async {
+    // Help returns true for "Show me around".
+    final tour = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const HelpScreen()),
+    );
+    if (tour == true) await _startTour();
+  }
+
+  bool _touring = false;
+
+  /// Asks which tab, then points at its real buttons.
+  Future<void> _startTour() async {
+    if (_touring || !mounted || _isLoading || _errorMessage != null) return;
+    _touring = true;
+    final tab = await pickTour(context);
+    if (tab != null && mounted) {
+      setState(() => _tab = tab.index); // same order as the tabs
+      if (_tab != 2) _loadNoSpend();
+      // Lets the tab fade in, and Goals load, before anything is measured.
+      for (var i = 0; i < 10 && mounted; i++) {
+        await Future<void>.delayed(screenChange);
+        if (TourTarget.find(tab.steps.first.spot) != null) break;
+      }
+      if (mounted) await showTour(context, tab);
+    }
+    _touring = false;
+  }
 
   // Null until it is loaded. False shows the guide card on Home.
   bool? _guideSeen;
@@ -242,11 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _showGuide() async {
     await _dismissGuide();
-    if (!mounted) return;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => const WalkthroughScreen()),
-    );
+    await _startTour();
   }
 
   Widget _budgetPrompt() {
@@ -699,14 +720,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
         HeaderArea(
           child: Column(
             children: [
-              _monthPicker(colors),
-              SpendingCard(
-                label: 'Total expenses',
-                total: total,
-                budget: budget,
-                detail: detail,
-                formatPeso: _formatPeso,
-                onTap: _setBudget,
+              TourTarget(
+                TourSpot.month,
+                child: _monthPicker(colors),
+              ),
+              TourTarget(
+                TourSpot.total,
+                child: SpendingCard(
+                  label: 'Total expenses',
+                  total: total,
+                  budget: budget,
+                  detail: detail,
+                  formatPeso: _formatPeso,
+                  onTap: _setBudget,
+                ),
               ),
             ],
           ),
@@ -719,28 +746,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Wrap(
                 spacing: 8,
                 children: [
-                  FilledButton.tonalIcon(
-                    onPressed: _quickAdd,
-                    icon: const Icon(Icons.bolt),
-                    label: const Text('Quick Add'),
+                  TourTarget(
+                    TourSpot.quickButton,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _quickAdd,
+                      icon: const Icon(Icons.bolt),
+                      label: const Text('Quick Add'),
+                    ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: _showCategories,
-                    icon: const Icon(Icons.pie_chart),
-                    label: const Text('Categories'),
+                  TourTarget(
+                    TourSpot.categories,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _showCategories,
+                      icon: const Icon(Icons.pie_chart),
+                      label: const Text('Categories'),
+                    ),
                   ),
                 ],
               ),
               if (days.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Mascot(Mood.sleepy, size: 120),
-                        SizedBox(height: 8),
-                        Text('No expenses this month. Tap + to add one.'),
-                      ],
+                const TourTarget(
+                  TourSpot.days,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Mascot(Mood.sleepy, size: 120),
+                          SizedBox(height: 8),
+                          Text('No expenses this month. Tap + to add one.'),
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -844,55 +880,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
           foregroundColor: colors.onHeader,
           scrolledUnderElevation: 0,
           actions: [
-            IconButton(
-              tooltip: 'Set monthly budget',
-              icon: const Icon(Icons.savings),
-              onPressed:
-                  _isLoading || _errorMessage != null ? null : _setBudget,
+            TourTarget(
+              TourSpot.budget,
+              child: IconButton(
+                tooltip: 'Set monthly budget',
+                icon: const Icon(Icons.savings),
+                onPressed:
+                    _isLoading || _errorMessage != null ? null : _setBudget,
+              ),
             ),
-            IconButton(
-              tooltip: 'See monthly recaps',
-              icon: const Icon(Icons.insights),
-              onPressed:
-                  _isLoading || _errorMessage != null ? null : _openRecaps,
+            TourTarget(
+              TourSpot.recaps,
+              child: IconButton(
+                tooltip: 'See monthly recaps',
+                icon: const Icon(Icons.insights),
+                onPressed:
+                    _isLoading || _errorMessage != null ? null : _openRecaps,
+              ),
             ),
-            IconButton(
-              tooltip: 'Change season and friend',
-              icon: const Icon(Icons.palette),
-              onPressed: _openLook,
+            TourTarget(
+              TourSpot.look,
+              child: IconButton(
+                tooltip: 'Change season and friend',
+                icon: const Icon(Icons.palette),
+                onPressed: _openLook,
+              ),
             ),
             // Search belongs to Expenses. The other tabs show Help here.
             if (_tab == 1)
-              IconButton(
-                tooltip: 'Search expenses',
-                icon: const Icon(Icons.search),
-                onPressed: _isLoading ? null : _search,
+              TourTarget(
+                TourSpot.search,
+                child: IconButton(
+                  tooltip: 'Search expenses',
+                  icon: const Icon(Icons.search),
+                  onPressed: _isLoading ? null : _search,
+                ),
               )
             else
-              IconButton(
-                tooltip: 'Help',
-                icon: const Icon(Icons.help),
-                onPressed: _openHelp,
+              TourTarget(
+                TourSpot.help,
+                child: IconButton(
+                  tooltip: 'Help',
+                  icon: const Icon(Icons.help),
+                  onPressed: _openHelp,
+                ),
               ),
-            PopupMenuButton<String>(
-              tooltip: 'Wallet check, reminder, backup and more',
-              enabled: !_isLoading && _errorMessage == null,
-              onSelected: _onMenu,
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'wallet',
-                  child: Text('Wallet check'),
-                ),
-                const PopupMenuItem(
-                  value: 'reminder',
-                  child: Text('Daily reminder'),
-                ),
-                const PopupMenuItem(value: 'backup', child: Text('Back up')),
-                const PopupMenuItem(value: 'restore', child: Text('Restore')),
-                const PopupMenuItem(value: 'csv', child: Text('Export CSV')),
-                if (_tab == 1)
-                  const PopupMenuItem(value: 'help', child: Text('Help')),
-              ],
+            TourTarget(
+              TourSpot.more,
+              child: PopupMenuButton<String>(
+                tooltip: 'Wallet check, reminder, backup and more',
+                enabled: !_isLoading && _errorMessage == null,
+                onSelected: _onMenu,
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'wallet',
+                    child: Text('Wallet check'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'reminder',
+                    child: Text('Daily reminder'),
+                  ),
+                  const PopupMenuItem(value: 'backup', child: Text('Back up')),
+                  const PopupMenuItem(value: 'restore', child: Text('Restore')),
+                  const PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+                  if (_tab == 1)
+                    const PopupMenuItem(value: 'help', child: Text('Help')),
+                ],
+              ),
             ),
           ],
         ),
@@ -917,26 +971,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
 
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
-          setState(() => _tab = i);
-          // Home and Expenses show the no-spend days set on Goals.
-          if (i != 2) _loadNoSpend();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.list), label: 'Expenses'),
-          NavigationDestination(icon: Icon(Icons.flag), label: 'Goals'),
-        ],
+      bottomNavigationBar: TourTarget(
+        TourSpot.tabs,
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) {
+            setState(() => _tab = i);
+            // Home and Expenses show the no-spend days set on Goals.
+            if (i != 2) _loadNoSpend();
+          },
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.list), label: 'Expenses'),
+            NavigationDestination(icon: Icon(Icons.flag), label: 'Goals'),
+          ],
+        ),
       ),
 
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addExpense,
-        tooltip: 'Add Expense',
-        backgroundColor: colors.accent,
-        foregroundColor: colors.onAccent,
-        child: const Icon(Icons.add),
+      floatingActionButton: TourTarget(
+        TourSpot.add,
+        child: FloatingActionButton(
+          onPressed: _addExpense,
+          tooltip: 'Add Expense',
+          backgroundColor: colors.accent,
+          foregroundColor: colors.onAccent,
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }

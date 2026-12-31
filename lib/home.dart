@@ -7,6 +7,7 @@ import 'goals.dart';
 import 'mascot.dart';
 import 'quick_add.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'widgets.dart';
 
 /// Overview of spending. It only displays what the dashboard passes in.
@@ -140,22 +141,28 @@ class HomeView extends StatelessWidget {
       children: [
         HeaderArea(
           sky: true,
-          top: MascotSpeech(
-            mood: mood,
-            // Without a budget there is no "left" to talk about.
-            message: mood == Mood.happy && limit == null
-                ? 'Nice, today is recorded!'
-                : moodMessage(mood),
-            onTap: onMascot,
+          top: TourTarget(
+            TourSpot.friend,
+            child: MascotSpeech(
+              mood: mood,
+              // Without a budget there is no "left" to talk about.
+              message: mood == Mood.happy && limit == null
+                  ? 'Nice, today is recorded!'
+                  : moodMessage(mood),
+              onTap: onMascot,
+            ),
           ),
-          child: SpendingCard(
-            label: 'Spent this month',
-            total: total,
-            budget: budget,
-            detail: budgetText,
-            hint: dailyHint,
-            formatPeso: formatPeso,
-            onTap: onBudget,
+          child: TourTarget(
+            TourSpot.spending,
+            child: SpendingCard(
+              label: 'Spent this month',
+              total: total,
+              budget: budget,
+              detail: budgetText,
+              hint: dailyHint,
+              formatPeso: formatPeso,
+              onTap: onBudget,
+            ),
           ),
         ),
         Padding(
@@ -180,33 +187,36 @@ class HomeView extends StatelessWidget {
                 dueBills!,
               ],
               const SectionTitle('Quick Add'),
-              Row(
-                spacing: 4,
-                // With few of them, keep the shortcuts together.
-                mainAxisAlignment: templates.length < 3
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final item in templates.take(3))
-                    _shortcut(
-                      CategoryIcon(item.category, size: 58),
-                      item.title,
-                      () => onTemplate?.call(item),
-                    ),
-                  _shortcut(
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        color: colors.card,
-                        borderRadius: BorderRadius.circular(21),
+              TourTarget(
+                TourSpot.quickAdd,
+                child: Row(
+                  spacing: 4,
+                  // With few of them, keep the shortcuts together.
+                  mainAxisAlignment: templates.length < 3
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final item in templates.take(3))
+                      _shortcut(
+                        CategoryIcon(item.category, size: 58),
+                        item.title,
+                        () => onTemplate?.call(item),
                       ),
-                      child: const Icon(Icons.more_horiz, size: 32),
+                    _shortcut(
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: colors.card,
+                          borderRadius: BorderRadius.circular(21),
+                        ),
+                        child: const Icon(Icons.more_horiz, size: 32),
+                      ),
+                      templates.isEmpty ? 'Set up' : 'More',
+                      onQuickAdd,
                     ),
-                    templates.isEmpty ? 'Set up' : 'More',
-                    onQuickAdd,
-                  ),
-                ],
+                  ],
+                ),
               ),
               Row(
                 children: [

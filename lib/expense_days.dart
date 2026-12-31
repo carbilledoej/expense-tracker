@@ -6,6 +6,7 @@ import 'goals.dart';
 import 'mascot.dart';
 import 'recap_data.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'widgets.dart';
 
 /// One day of the list. Without expenses it is a no-spend day.
@@ -90,6 +91,10 @@ class ExpenseDays extends StatelessWidget {
     );
   }
 
+  /// The tour points at the first row only, as a whole month is too tall.
+  Widget _marked(bool first, Widget child) =>
+      first ? TourTarget(TourSpot.days, child: child) : child;
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -100,7 +105,10 @@ class ExpenseDays extends StatelessWidget {
         for (final (:day, :expenses) in days) ...[
           const SizedBox(height: 14),
           if (expenses.isEmpty)
-            _noSpend(context, dayTitle(day, now))
+            _marked(
+              day == days.first.day,
+              _noSpend(context, dayTitle(day, now)),
+            )
           else ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -116,7 +124,17 @@ class ExpenseDays extends StatelessWidget {
                 ],
               ),
             ),
-            Card(child: Column(children: expenses.map(_expense).toList())),
+            Card(
+              child: Column(
+                children: [
+                  for (final (i, expense) in expenses.indexed)
+                    _marked(
+                      day == days.first.day && i == 0,
+                      _expense(expense),
+                    ),
+                ],
+              ),
+            ),
           ],
         ],
       ],

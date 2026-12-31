@@ -246,6 +246,17 @@ class HelpScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 12),
+                  FilledButton.icon(
+                    // Home starts the tour when this screen closes.
+                    onPressed: () => Navigator.pop(context, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.save,
+                      foregroundColor: colors.onSave,
+                    ),
+                    icon: const Icon(Icons.assistant_direction),
+                    label: const Text('Show me around'),
+                  ),
+                  const SizedBox(height: 4),
                   FilledButton.tonalIcon(
                     onPressed: () => Navigator.push<void>(
                       context,
