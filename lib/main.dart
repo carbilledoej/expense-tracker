@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'backup.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ExpenseTrackerApp());
@@ -223,6 +225,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (text == null || !mounted) return;
 
+    await _saveBudget(text);
+  }
+
+  Future<void> _saveBudget(String text) async {
     try {
       final file = await _budgetFile;
       // An empty value removes the budget.
@@ -231,6 +237,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (error) {
       debugPrint('Budget saving error: $error');
       if (mounted) _showMessage('Failed to save budget.');
+    }
+  }
+
+  Future<void> _onMenu(String action) async {
+    try {
+      if (action == 'restore') {
+        final result = await restoreBackup();
+        if (result == null || !mounted) return;
+
+        // Keep the current budget if one is already set.
+        if (_budget == null && result.budget != null) {
+          await _saveBudget(result.budget.toString());
+        }
+        await _loadExpenses();
+        if (mounted) _showMessage('Restored ${result.added} expense(s).');
+        return;
+      }
+
+      final saved = action == 'backup'
+          ? await saveBackup(_expenses, _budget)
+          : await exportCsv(_expenses);
+
+      if (saved && mounted) _showMessage('File saved.');
+    } catch (error) {
+      debugPrint('Backup error: $error');
+      if (mounted) _showMessage('That did not work. Check the file.');
     }
   }
 
@@ -427,6 +459,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             tooltip: 'Search',
             icon: const Icon(Icons.search),
             onPressed: _isLoading ? null : _search,
+          ),
+          PopupMenuButton<String>(
+            enabled: !_isLoading && _errorMessage == null,
+            onSelected: _onMenu,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'backup', child: Text('Back up')),
+              PopupMenuItem(value: 'restore', child: Text('Restore')),
+              PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+            ],
           ),
         ],
       ),
