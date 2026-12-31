@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'budget_history.dart';
 import 'database.dart';
 import 'expense.dart';
 import 'goals_data.dart';
@@ -31,11 +32,16 @@ Future<Goals?> _currentGoals() async {
 }
 
 /// Saves the expenses, budget, favorites, bills and goals to a file that can be restored.
-Future<bool> saveBackup(List<Expense> expenses, double? budget) async {
+Future<bool> saveBackup(
+  List<Expense> expenses,
+  double? budget,
+  BudgetHistory budgets,
+) async {
   final templates = await getTemplates();
   final goals = await _currentGoals();
   final data = {
     'budget': budget,
+    'budgets': budgets,
     'goals': goals?.toMap(),
     'templates': templates.map((t) => t.toMap()).toList(),
     'expenses': expenses.map((e) => e.toMap()).toList(),
@@ -88,6 +94,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
   final goalsMap = data['goals'] as Map<String, dynamic>?;
   final goals = goalsMap == null ? null : Goals.fromMap(goalsMap);
 
+  // Backups made before version 3.6 have no budget history.
+  final budgets = budgetHistoryFromMap(
+    data['budgets'] as Map<String, dynamic>? ?? {},
+  );
+
   // Count what we already have, so identical entries are not doubled.
   final existing = <String, int>{};
   for (final e in await ExpenseDatabase.instance.getExpenses()) {
@@ -117,6 +128,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
   if (goals != null) {
     final current = await _currentGoals();
     await saveGoals(current == null ? goals : current.mergedWith(goals));
+  }
+
+  if (budgets.isNotEmpty) {
+    // Budgets already on this phone win.
+    await saveBudgetHistory({...budgets, ...await loadBudgetHistory()});
   }
 
   return (added: added, budget: (data['budget'] as num?)?.toDouble());

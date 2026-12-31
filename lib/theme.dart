@@ -16,6 +16,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.track,
     required this.bar,
     required this.warning,
+    required this.planned,
+    required this.spent,
+    required this.overBudget,
     required this.accent,
     required this.onAccent,
     required this.save,
@@ -42,6 +45,11 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color bar;
   final Color warning;
 
+  // The bars of the budget graph. Checked for color blindness on [card].
+  final Color planned;
+  final Color spent;
+  final Color overBudget;
+
   // The + button and the Save button.
   final Color accent;
   final Color onAccent;
@@ -65,6 +73,9 @@ class AppColors extends ThemeExtension<AppColors> {
     track: Color(0xFF005A50),
     bar: Color(0xFFFFC933),
     warning: Color(0xFFFF8A6B),
+    planned: Color(0xFF8A63E8),
+    spent: Color(0xFF008F78),
+    overBudget: Color(0xFFF2502E),
     accent: Color(0xFFF2502E),
     onAccent: Color(0xFFFFFFFF),
     save: Color(0xFFFFC933),
@@ -87,6 +98,9 @@ class AppColors extends ThemeExtension<AppColors> {
     track: Color(0xFF004D44),
     bar: Color(0xFFFFC933),
     warning: Color(0xFFFF8A6B),
+    planned: Color(0xFF8A63E8),
+    spent: Color(0xFF1FA593),
+    overBudget: Color(0xFFF2502E),
     accent: Color(0xFFF2502E),
     onAccent: Color(0xFFFFFFFF),
     save: Color(0xFFFFC933),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'budget_chart.dart';
+import 'budget_history.dart';
 import 'expense.dart';
 import 'goals.dart';
 import 'mascot.dart';
@@ -8,17 +10,13 @@ import 'quick_add.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// Overview of spending. It only displays what the dashboard passes in.
 class HomeView extends StatelessWidget {
   const HomeView({
     super.key,
     required this.expenses,
     required this.budget,
+    this.budgets = const {},
     required this.formatPeso,
     required this.formatDate,
     required this.onOpen,
@@ -43,6 +41,9 @@ class HomeView extends StatelessWidget {
 
   final List<Expense> expenses;
   final double? budget;
+
+  /// The budgets of past months, for the graph.
+  final BudgetHistory budgets;
   final String Function(double) formatPeso;
   final String Function(DateTime) formatDate;
   final void Function(Expense) onOpen;
@@ -57,6 +58,13 @@ class HomeView extends StatelessWidget {
 
   Iterable<Expense> _inMonth(DateTime m) => expenses
       .where((e) => e.date.year == m.year && e.date.month == m.month);
+
+  MonthSpending _monthSpending(DateTime month, {required bool isCurrent}) =>
+      MonthSpending(
+        month,
+        spent: _sum(_inMonth(month)),
+        budget: isCurrent ? budget : plannedBudget(budgets, month),
+      );
 
   /// A small colored box with a label and a value.
   Widget _tile(Color color, IconData icon, Color iconColor, String label,
@@ -141,10 +149,8 @@ class HomeView extends StatelessWidget {
     // Oldest month first.
     final history = [
       for (var i = monthCount - 1; i >= 0; i--)
-        DateTime(now.year, now.month - i),
+        _monthSpending(DateTime(now.year, now.month - i), isCurrent: i == 0),
     ];
-    final totals = history.map((m) => _sum(_inMonth(m))).toList();
-    final highest = totals.fold<double>(0, (a, b) => a > b ? a : b);
 
     String budgetText = 'Tap here to set a budget.';
     final limit = budget;
@@ -264,7 +270,7 @@ class HomeView extends StatelessWidget {
               ),
               Row(
                 children: [
-                  Expanded(child: SectionTitle('Last $monthCount Months')),
+                  const Expanded(child: SectionTitle('Budget vs Spending')),
                   DropdownButton<int>(
                     value: monthCount,
                     items: const [3, 6, 12, 24]
@@ -279,24 +285,7 @@ class HomeView extends StatelessWidget {
                   ),
                 ],
               ),
-              Card(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < history.length; i++)
-                      ListTile(
-                        dense: true,
-                        leading: Text(
-                          '${_months[history[i].month - 1]} '
-                          '${history[i].year % 100}',
-                        ),
-                        title: FillBar(
-                          highest == 0 ? 0 : totals[i] / highest,
-                        ),
-                        trailing: Text(formatPeso(totals[i])),
-                      ),
-                  ],
-                ),
-              ),
+              BudgetChart(months: history, formatPeso: formatPeso),
               const SectionTitle('Latest Expenses'),
               if (expenses.isEmpty)
                 const Text('No expenses yet. Tap + to add one.'),

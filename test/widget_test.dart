@@ -1,4 +1,6 @@
+import 'package:expense_tracker/budget_chart.dart';
 import 'package:expense_tracker/budget_dialog.dart';
+import 'package:expense_tracker/budget_history.dart';
 import 'package:expense_tracker/expense.dart';
 import 'package:expense_tracker/expense_form.dart';
 import 'package:expense_tracker/goals.dart';
@@ -158,6 +160,95 @@ void main() {
     await tester.tap(find.text('Keep'));
 
     expect(taps, ['set', 'done', 'set', 'done']);
+  });
+
+  test('A budget stays until the next change', () {
+    final history = budgetHistoryFromMap(
+      {'2026-12': 20000, '2027-03': 15000, '2027-05': null},
+    );
+    double? planned(int year, int month) =>
+        plannedBudget(history, DateTime(year, month));
+
+    expect(planned(2026, 11), isNull); // before the first saved budget
+    expect(planned(2026, 12), 20000);
+    expect(planned(2027, 2), 20000);
+    expect(planned(2027, 3), 15000);
+    expect(planned(2027, 6), isNull); // removed in May
+  });
+
+  test('Graph scale uses round amounts', () {
+    expect(chartScale(20000), (step: 5000.0, count: 4));
+    expect(chartScale(4500), (step: 2000.0, count: 3));
+    expect(chartScale(0), (step: 10.0, count: 4));
+
+    expect(shortAmount(0, 20000), '0');
+    expect(shortAmount(7500, 7500), '7,500');
+    expect(shortAmount(2500, 10000), '2.5K');
+    expect(shortAmount(20000, 20000), '20K');
+    expect(shortAmount(1500000, 2000000), '1.5M');
+  });
+
+  test('Amounts on the bars are short', () {
+    expect(compactPeso(850), '₱850');
+    expect(compactPeso(20000), '₱20K');
+    expect(compactPeso(68049), '₱68K');
+    expect(compactPeso(68150.5), '₱68.2K');
+    expect(compactPeso(1500000), '₱1.5M');
+  });
+
+  testWidgets('Budget graph shows the amounts of a tapped month', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Widget chart(int count) => MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: BudgetChart(
+                months: [
+                  for (var i = count - 1; i >= 0; i--)
+                    MonthSpending(
+                      DateTime(2027, 3 - i),
+                      spent: i == 1 ? 150 : 40,
+                      budget: i < 2 ? 100 : null,
+                    ),
+                ],
+                formatPeso: (amount) => 'P${amount.toStringAsFixed(0)}',
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(chart(3));
+    await tester.pumpAndSettle();
+    expect(find.text('P60 left'), findsOneWidget);
+    // The amounts on top of the bars of the current month.
+    expect(find.text('₱100'), findsOneWidget);
+    expect(find.text('₱40'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsLabel('Feb 2027: spent P150, budget P100'),
+      warnIfMissed: false, // the graph around it takes the tap
+    );
+    await tester.pump();
+    expect(find.text('P50 over budget'), findsOneWidget);
+    expect(find.text('₱150'), findsOneWidget);
+    expect(find.text('₱40'), findsNothing);
+
+    await tester.tap(
+      find.bySemanticsLabel('Jan 2027: spent P40, no budget saved'),
+      warnIfMissed: false, // the graph around it takes the tap
+    );
+    await tester.pump();
+    expect(find.text('No budget saved for this month'), findsOneWidget);
+
+    for (final count in [6, 12, 24]) {
+      await tester.pumpWidget(chart(count));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   test('Home mood follows the budget, then the record of today', () {

@@ -70,6 +70,40 @@ class FillBar extends StatelessWidget {
   }
 }
 
+/// A bar that stands on the bottom and grows up to [value], from 0 to 1.
+class RisingBar extends StatelessWidget {
+  const RisingBar(
+    this.value, {
+    super.key,
+    required this.width,
+    required this.color,
+  });
+
+  final double value;
+  final double width;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: reducedMotion(context) ? Duration.zero : _fillTime,
+      curve: Curves.easeOutCubic,
+      builder: (_, shown, child) => Align(
+        alignment: Alignment.bottomCenter,
+        child: FractionallySizedBox(heightFactor: shown, child: child),
+      ),
+      child: Container(
+        width: width,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+        ),
+      ),
+    );
+  }
+}
+
 /// Fades from one screen to the next. Each screen needs its own key.
 class ScreenFade extends StatelessWidget {
   const ScreenFade({super.key, required this.child});

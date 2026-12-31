@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'backup.dart';
 import 'budget_dialog.dart';
+import 'budget_history.dart';
 import 'database.dart';
 import 'expense.dart';
 import 'expense_form.dart';
@@ -57,17 +58,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // so the expense database does not change.
   double? _budget;
 
+  // The budgets of past months, for the graph on Home.
+  BudgetHistory _budgets = {};
+
   Future<File> get _budgetFile async =>
       File(p.join(await getDatabasesPath(), 'monthly_budget.txt'));
 
   Future<void> _loadBudget() async {
     try {
       final file = await _budgetFile;
-      if (!await file.exists()) return;
-      final value = double.tryParse(await file.readAsString());
-      if (mounted) setState(() => _budget = value);
+      final value = await file.exists()
+          ? double.tryParse(await file.readAsString())
+          : null;
+      if (!mounted) return;
+      setState(() => _budget = value);
+      await _syncBudgets();
     } catch (error) {
       debugPrint('Budget loading error: $error');
+    }
+  }
+
+  /// Loads the budget history and adds the budget of this month if it
+  /// changed. This also saves the first one after updating to version 3.6.
+  Future<void> _syncBudgets() async {
+    try {
+      final history = await loadBudgetHistory();
+      final now = DateTime.now();
+      if (plannedBudget(history, now) != _budget) {
+        history[budgetKey(now)] = _budget;
+        await saveBudgetHistory(history);
+      }
+      if (mounted) setState(() => _budgets = history);
+    } catch (error) {
+      debugPrint('Budget history error: $error');
     }
   }
 
@@ -137,7 +160,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final file = await _budgetFile;
       // An empty value removes the budget.
       await file.writeAsString(text);
-      if (mounted) setState(() => _budget = double.tryParse(text));
+      if (!mounted) return;
+      setState(() => _budget = double.tryParse(text));
+      await _syncBudgets();
     } catch (error) {
       debugPrint('Budget saving error: $error');
       if (mounted) _showMessage('Failed to save budget.');
@@ -170,6 +195,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // Keep the current budget if one is already set.
         if (_budget == null && result.budget != null) {
           await _saveBudget(result.budget.toString());
+        } else {
+          await _syncBudgets();
         }
         await _loadExpenses();
         await _loadDue();
@@ -178,7 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
 
       final saved = action == 'backup'
-          ? await saveBackup(_expenses, _budget)
+          ? await saveBackup(_expenses, _budget, _budgets)
           : await exportCsv(_expenses);
 
       if (saved && mounted) _showMessage('File saved.');
@@ -659,6 +686,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return HomeView(
       expenses: _expenses,
       budget: _budget,
+      budgets: _budgets,
       formatPeso: _formatPeso,
       formatDate: _formatDate,
       onOpen: _editExpense,

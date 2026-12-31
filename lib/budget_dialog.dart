@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'alkansya.dart';
 import 'mascot.dart';
 
 class BudgetDialog extends StatefulWidget {
@@ -104,7 +105,11 @@ class BudgetPrompt extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Mascot(Mood.happy, size: 76),
+                const Mascot(
+                  Mood.happy,
+                  size: 76,
+                  character: Alkansya(),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
