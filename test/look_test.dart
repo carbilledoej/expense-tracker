@@ -102,7 +102,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: buildTheme(season, brightness),
-            home: const SeasonScene(),
+            home: const SeasonScene(land: 0.3),
           ),
         );
         await tester.pumpAndSettle();

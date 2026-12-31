@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'coins.dart';
 import 'expense.dart';
+import 'goal_path.dart';
 import 'goals_data.dart';
 import 'mascot.dart';
 import 'motion.dart';
+import 'season_scene.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -119,51 +122,63 @@ class _GoalsViewState extends State<GoalsView> {
 
     final page = ScrollPage(
       children: [
-        HeaderArea(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-              child: Column(
-                children: [
-                  Mascot(mood, size: 140),
-                  const SizedBox(height: 4),
-                  CountUp(
-                    days.toDouble(),
-                    format: (n) => '${n.round()}-day streak',
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    mood == Mood.happy ? 'Keep it going!' : moodMessage(mood),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Text(
-                    'Record an expense or mark no spend each day.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      // Monday to Sunday of this week.
-                      for (var i = 0; i < 7; i++)
-                        _dayMark(
-                          colors,
-                          const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                          recorded.contains(
-                            dayKey(_daysAgo(now, now.weekday - 1 - i)),
+        Stack(
+          children: [
+            const Positioned.fill(
+              child: SeasonScene(trim: false, land: 0.28, ground: 0.95),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  // Leaves room for the drawing in the corner.
+                  padding: const EdgeInsets.fromLTRB(20, 4, 104, 0),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: colors.onHeader),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: CountUp(
+                            days.toDouble(),
+                            format: (n) => '${n.round()}-day streak',
+                            style: const TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                    ],
+                        Text(
+                          mood == Mood.happy
+                              ? 'Keep it going!'
+                              : moodMessage(mood),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const Text(
+                          'Record an expense or mark no spend each day.',
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+                GoalPath(
+                  mood: mood,
+                  today: now.weekday - 1,
+                  recorded: [
+                    // Monday to Sunday of this week.
+                    for (var i = 0; i < 7; i++)
+                      recorded.contains(
+                        dayKey(_daysAgo(now, now.weekday - 1 - i)),
+                      ),
+                  ],
+                ),
+              ],
             ),
-          ),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
@@ -178,28 +193,6 @@ class _GoalsViewState extends State<GoalsView> {
     return Stack(
       fit: StackFit.expand,
       children: [page, Confetti(play: mood == Mood.celebrate)],
-    );
-  }
-
-  Widget _dayMark(AppColors colors, String label, bool recorded) {
-    return Expanded(
-      child: Column(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: recorded ? colors.bar : colors.background,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: recorded
-                ? const Icon(Icons.check, size: 22, color: Color(0xFF23263B))
-                : null,
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ],
-      ),
     );
   }
 
@@ -237,7 +230,16 @@ class _GoalsViewState extends State<GoalsView> {
                   ? 'Challenge complete! $done of $_target'
                   : '$done of $_target days',
             ),
-            subtitle: FillBar((done / _target).clamp(0.0, 1.0)),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 0; i < _target; i++) CoinSlot(filled: i < done),
+                ],
+              ),
+            ),
             trailing: DropdownButton<int>(
               value: _target,
               items: [

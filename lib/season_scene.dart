@@ -4,12 +4,24 @@ import 'look.dart';
 import 'shapes.dart';
 import 'theme.dart';
 
-/// The drawing behind the character: the header color, the ground and,
-/// with [sky], something of the season in the top right corner.
+/// The drawing behind the character, in the colors of the season.
 class SeasonScene extends StatelessWidget {
-  const SeasonScene({super.key, this.sky = true, this.ground = 0.5});
+  const SeasonScene({
+    super.key,
+    this.sky = true,
+    this.trim = true,
+    this.land,
+    this.ground = 0.5,
+  });
 
+  /// Something of the season in the top right corner, such as the sun.
   final bool sky;
+
+  /// Something thin along the top, such as lights.
+  final bool trim;
+
+  /// Where a wide, pale land starts, from 0 (top) to 1 (bottom).
+  final double? land;
 
   /// Where the ground starts, from 0 (top) to 1 (bottom).
   final double ground;
@@ -25,6 +37,8 @@ class SeasonScene extends StatelessWidget {
             colors: context.colors,
             dark: Theme.of(context).brightness == Brightness.dark,
             sky: sky,
+            trim: trim,
+            land: land,
             ground: ground,
           ),
         ),
@@ -38,17 +52,26 @@ class _ScenePainter extends CustomPainter {
     required this.colors,
     required this.dark,
     required this.sky,
+    required this.trim,
+    required this.land,
     required this.ground,
   });
 
   final AppColors colors;
   final bool dark;
   final bool sky;
+  final bool trim;
+  final double? land;
   final double ground;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.header);
+
+    final land = this.land;
+    if (land != null) {
+      _wave(canvas, size, size.height * land, 360, 12, colors.key);
+    }
 
     final top = size.height * ground;
     switch (colors.season) {
@@ -60,17 +83,29 @@ class _ScenePainter extends CustomPainter {
       case Season.pasko || Season.amihan:
         _wave(canvas, size, top, 300, 18, colors.ground);
     }
-    if (!sky) return;
-
-    switch (colors.season) {
-      case Season.tagInit:
-        _sun(canvas, size);
-      case Season.tagUlan:
-        _rain(canvas, size);
-      case Season.pasko:
-        _pasko(canvas, size);
-      case Season.amihan:
-        _kite(canvas, size);
+    if (trim) {
+      switch (colors.season) {
+        case Season.tagInit:
+          break; // a clear sky
+        case Season.tagUlan:
+          _drops(canvas, size);
+        case Season.pasko:
+          _lights(canvas, size);
+        case Season.amihan:
+          _wind(canvas, size);
+      }
+    }
+    if (sky) {
+      switch (colors.season) {
+        case Season.tagInit:
+          _sun(canvas, size);
+        case Season.tagUlan:
+          _cloud(canvas, size);
+        case Season.pasko:
+          _parol(canvas, size);
+        case Season.amihan:
+          _kite(canvas, size);
+      }
     }
   }
 
@@ -101,9 +136,19 @@ class _ScenePainter extends CustomPainter {
         dark ? const Color(0xFFE0B040) : const Color(0xFFFFF0B0));
   }
 
-  void _rain(Canvas canvas, Size size) {
+  Color get _drop => dark ? const Color(0xFF6FA6DE) : const Color(0xFF3F7FC1);
+
+  void _drops(Canvas canvas, Size size) {
+    for (final x in const [0.05, 0.3, 0.42, 0.58]) {
+      canvas.save();
+      canvas.translate(size.width * x, x == 0.42 ? 3 : 9);
+      drawStroke(canvas, 'M 0 0 L -4 10', _drop, 4);
+      canvas.restore();
+    }
+  }
+
+  void _cloud(Canvas canvas, Size size) {
     final cloud = dark ? const Color(0xFF7F9CBC) : const Color(0xFFFFFFFF);
-    final drop = dark ? const Color(0xFF6FA6DE) : const Color(0xFF3F7FC1);
 
     canvas.save();
     canvas.translate(size.width - 60, 26);
@@ -112,19 +157,11 @@ class _ScenePainter extends CustomPainter {
     drawOval(canvas, 20, 6, 16, 14, cloud);
     drawOval(canvas, 0, 11, 30, 9, cloud);
     drawStroke(canvas, 'M -16 28 L -20 38 M 2 28 L -2 38 M 20 28 L 16 38',
-        drop, 4);
+        _drop, 4);
     canvas.restore();
-
-    for (final x in const [0.05, 0.42, 0.58]) {
-      canvas.save();
-      canvas.translate(size.width * x, x == 0.42 ? 12 : 26);
-      drawStroke(canvas, 'M 0 0 L -4 11', drop, 4);
-      canvas.restore();
-    }
   }
 
-  void _pasko(Canvas canvas, Size size) {
-    // Lights across the top.
+  void _lights(Canvas canvas, Size size) {
     final w = size.width;
     canvas.drawPath(
       Path()
@@ -145,10 +182,12 @@ class _ScenePainter extends CustomPainter {
     for (final (x, y, color) in lights) {
       drawOval(canvas, w * x, y, 5, 5, color);
     }
+  }
 
-    // The parol, a star lantern with two tails.
+  /// A star lantern with two tails.
+  void _parol(Canvas canvas, Size size) {
     canvas.save();
-    canvas.translate(w - 56, 38);
+    canvas.translate(size.width - 56, 38);
     drawStroke(canvas, 'M -15 22 L -20 36 M 15 22 L 20 36',
         const Color(0xFF2F9E63), 4);
     const star = 'M 0 -28 L 8 -9 L 28 -8 L 12 5 L 18 25 L 0 14 '
@@ -159,19 +198,21 @@ class _ScenePainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _kite(Canvas canvas, Size size) {
+  void _wind(Canvas canvas, Size size) {
     final wind = dark ? const Color(0xFF5E9C80) : const Color(0xFFFFFFFF);
 
     canvas.save();
-    canvas.translate(size.width * 0.42, 0);
+    canvas.translate(size.width * 0.42, -4);
     drawStroke(
       canvas,
-      'M 0 26 L 62 26 Q 78 26 76 14 Q 71 6 63 11 M 22 38 L 86 38',
+      'M 0 18 L 62 18 Q 76 18 74 9 Q 70 5 64 8 M 22 28 L 86 28',
       wind,
       4,
     );
     canvas.restore();
+  }
 
+  void _kite(Canvas canvas, Size size) {
     canvas.save();
     canvas.translate(size.width - 56, 34);
     drawStroke(canvas, 'M 0 28 Q -14 44 4 58',
@@ -188,5 +229,7 @@ class _ScenePainter extends CustomPainter {
       old.colors != colors ||
       old.dark != dark ||
       old.sky != sky ||
+      old.trim != trim ||
+      old.land != land ||
       old.ground != ground;
 }

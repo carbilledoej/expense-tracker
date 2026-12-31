@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'budget_history.dart';
+import 'coins.dart';
 import 'expense.dart';
 import 'mascot.dart';
 import 'motion.dart';
 import 'recap_data.dart';
+import 'season_scene.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -228,56 +230,75 @@ class _RecapScreenState extends State<RecapScreen> {
         '${percent > 0 ? ' ($percent%)' : ''}';
   }
 
-  /// What is left from the budget, or why there is no such amount.
-  Widget _leftCard(Recap recap) {
+  /// The friend, with what is left from the budget or why there is no such
+  /// amount. Money left lies beside the friend as coins.
+  Widget _header(Recap recap) {
     final colors = context.colors;
+    final (mood, message) = _greeting(recap);
     final left = recap.left;
+    final budget = recap.budget;
     final name = monthNames[recap.month.month - 1];
+    final coins =
+        left == null || budget == null ? 0 : coinsFor(left, budget);
 
-    if (left == null) {
-      return _box([
-        _Line(
-          recap.biggest == null
-              ? 'No expenses in $name'
-              : 'No budget saved for $name',
-          detail: 'So there is no "left from budget" amount.',
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: SeasonScene(sky: false, trim: false, ground: 0.74),
         ),
-      ]);
-    }
-
-    final over = left < 0;
-    return Card(
-      color: over ? colors.streak : colors.main,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: over ? null : colors.onMain,
-            fontWeight: FontWeight.w700,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(over ? 'Over your budget by' : 'Left from your budget'),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: CountUp(
-                  left.abs(),
-                  format: widget.formatPeso,
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(
+              color: colors.onHeader,
+              fontWeight: FontWeight.w700,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(message, style: const TextStyle(fontSize: 17)),
+                const SizedBox(height: 10),
+                if (left == null)
+                  Text(
+                    recap.biggest == null
+                        ? 'No expenses in $name.'
+                        : 'No budget was saved for $name, so there is no '
+                            '"left from budget" amount.',
+                  )
+                else ...[
+                  Text(left < 0 ? 'Over your budget by' : 'Left from your budget'),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: CountUp(
+                      left.abs(),
+                      format: widget.formatPeso,
+                      style: const TextStyle(
+                        fontSize: 40,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
+                  Text(
+                    '${widget.formatPeso(recap.budget!)} budget, '
+                    '${widget.formatPeso(recap.total)} spent',
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Mascot(mood, size: 140, bob: true),
+                    if (coins > 0) CoinPiles(coins),
+                  ],
                 ),
-              ),
-              Text(
-                '${widget.formatPeso(recap.budget!)} budget, '
-                '${widget.formatPeso(recap.total)} spent',
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -303,7 +324,6 @@ class _RecapScreenState extends State<RecapScreen> {
       formatPeso: peso,
     );
     final name = monthNames[recap.month.month - 1];
-    final (mood, message) = _greeting(recap);
     final saved = _savings?[budgetKey(recap.month)];
     final biggest = recap.biggest;
 
@@ -311,15 +331,13 @@ class _RecapScreenState extends State<RecapScreen> {
       appBar: _recapBar(context, '$name ${recap.month.year}'),
       body: ScrollPage(
         children: [
+          _header(recap),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                MascotSpeech(mood: mood, message: message),
-                _leftCard(recap),
-                const SizedBox(height: 10),
-                _box([
+                _box(color: context.colors.key, [
                   _Line(
                     saved == null
                         ? 'Actually saved'

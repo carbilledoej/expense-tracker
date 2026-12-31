@@ -19,7 +19,6 @@ class AppColors extends ThemeExtension<AppColors> {
     this.background = const Color(0xFFFFFFFF),
     this.onHeader = const Color(0xFF23263B),
     this.spent = const Color(0xFF008F78),
-    this.streak = const Color(0xFFFFDCD3),
     this.onMain = const Color(0xFFFFFFFF),
     this.bar = const Color(0xFFFFC933),
     this.planned = const Color(0xFF8A63E8),
@@ -44,7 +43,6 @@ class AppColors extends ThemeExtension<AppColors> {
     this.background = const Color(0xFF15161F),
     this.onHeader = const Color(0xFFFFFFFF),
     this.spent = const Color(0xFF1FA593),
-    this.streak = const Color(0xFF4D251C),
     this.onMain = const Color(0xFFFFFFFF),
     this.bar = const Color(0xFFFFC933),
     this.planned = const Color(0xFF8A63E8),
@@ -91,8 +89,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onAccent;
   final Color save;
   final Color onSave;
-
-  final Color streak;
 
   // Number pad. The edge is the darker line under a key.
   final Color key;

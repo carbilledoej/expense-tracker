@@ -9,6 +9,7 @@ import 'budget_dialog.dart';
 import 'budget_history.dart';
 import 'database.dart';
 import 'expense.dart';
+import 'expense_days.dart';
 import 'expense_form.dart';
 import 'expense_search.dart';
 import 'goals.dart';
@@ -664,6 +665,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? '${_formatPeso(total - budget)} over your '
                 '${_formatPeso(budget)} budget'
             : '${_formatPeso(budget - total)} left of ${_formatPeso(budget)}';
+    final days = groupByDay(
+      _monthExpenses,
+      _noSpend.where((day) => day.startsWith(budgetKey(_month))),
+    );
 
     return ScrollPage(
       children: [
@@ -702,38 +707,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
-              const SectionTitle('Expenses'),
-              if (_monthExpenses.isEmpty)
+              if (days.isEmpty)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 30),
+                  padding: EdgeInsets.symmetric(vertical: 24),
                   child: Center(
-                    child: Text('No expenses this month. Tap + to add one.'),
+                    child: Column(
+                      children: [
+                        Mascot(Mood.sleepy, size: 120),
+                        SizedBox(height: 8),
+                        Text('No expenses this month. Tap + to add one.'),
+                      ],
+                    ),
                   ),
                 )
               else
-                Card(
-                  child: Column(
-                    children: _monthExpenses.map((expense) {
-                      return ListTile(
-                        onTap: () => _editExpense(expense),
-                        leading: CategoryIcon(expense.category),
-                        title: Text(
-                          expense.title,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: Text(
-                          '${expense.category} • ${_formatDate(expense.date)}',
-                        ),
-                        trailing: Text(
-                          _formatPeso(expense.amount),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                ExpenseDays(
+                  days: days,
+                  formatPeso: _formatPeso,
+                  onTap: _editExpense,
                 ),
             ],
           ),
@@ -884,7 +875,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         selectedIndex: _tab,
         onDestinationSelected: (i) {
           setState(() => _tab = i);
-          if (i == 0) _loadNoSpend();
+          // Home and Expenses show the no-spend days set on Goals.
+          if (i != 2) _loadNoSpend();
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: 'Home'),

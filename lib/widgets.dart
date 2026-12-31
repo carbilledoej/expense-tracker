@@ -88,7 +88,11 @@ class HeaderArea extends StatelessWidget {
           left: 0,
           right: 0,
           bottom: 70,
-          child: SeasonScene(sky: sky, ground: sky ? 0.5 : 0.7),
+          child: SeasonScene(
+            sky: sky,
+            trim: sky,
+            ground: sky ? 0.5 : 0.7,
+          ),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

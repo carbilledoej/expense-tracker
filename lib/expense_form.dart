@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
 import 'mascot.dart';
+import 'season_scene.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -182,12 +183,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   }
 
   Widget _header(AppColors colors) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-      decoration: BoxDecoration(
-        color: colors.header,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
-      ),
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -267,6 +264,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           ),
         ],
       ),
+    );
+
+    return Stack(
+      children: [
+        const Positioned.fill(child: SeasonScene(sky: false, ground: 0.72)),
+        content,
+      ],
     );
   }
 
