@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
+import 'mascot.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -64,6 +65,12 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   // True while a filled-in amount is highlighted, so typing replaces it.
   bool _replaceAmount = false;
   bool _showError = false;
+
+  /// Tarsave jumps as soon as there is an amount to save.
+  Mood get _mood {
+    if (_showError) return Mood.worried;
+    return (double.tryParse(_amount) ?? 0) > 0 ? Mood.jump : Mood.happy;
+  }
 
   bool get _isEditing => widget.expense?.id != null;
 
@@ -184,42 +191,52 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            // Tapping the amount returns to it and removes the highlight,
-            // so single digits can be changed.
-            onTap: () {
-              _titleFocus.unfocus();
-              setState(() => _replaceAmount = false);
-            },
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: _replaceAmount
-                          ? colors.onHeader.withValues(alpha: 0.18)
-                          : null,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      showAmount(_amount),
-                      style: TextStyle(
-                        fontSize: 56,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: colors.onHeader,
-                      ),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  // Tapping the amount returns to it and removes the highlight,
+                  // so single digits can be changed.
+                  onTap: () {
+                    _titleFocus.unfocus();
+                    setState(() => _replaceAmount = false);
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _replaceAmount
+                                ? colors.onHeader.withValues(alpha: 0.18)
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            showAmount(_amount),
+                            style: TextStyle(
+                              fontSize: 56,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: colors.onHeader,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        if (!_titleFocus.hasFocus)
+                          // A new key restarts the blinking after each press.
+                          _Cursor(key: ValueKey(_amount), color: colors.onHeader),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  if (!_titleFocus.hasFocus)
-                    // A new key restarts the blinking after each press.
-                    _Cursor(key: ValueKey(_amount), color: colors.onHeader),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Mascot(_mood, size: 92),
+            ],
           ),
           if (_showError)
             Text(

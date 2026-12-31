@@ -3,6 +3,7 @@ import 'package:expense_tracker/expense_form.dart';
 import 'package:expense_tracker/goals.dart';
 import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/home.dart';
+import 'package:expense_tracker/mascot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +37,43 @@ void main() {
 
     expect(find.text('P150'), findsWidgets);
     expect(find.text('P50 over your P100 budget'), findsOneWidget);
+    expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
+  });
+
+  test('Home mood follows the budget, then the record of today', () {
+    Mood mood(double spent, double? budget, {bool recorded = true}) =>
+        homeMood(spent: spent, budget: budget, recordedToday: recorded);
+
+    expect(mood(79, 100), Mood.happy);
+    expect(mood(80, 100), Mood.worried);
+    expect(mood(100, 100), Mood.worried);
+    expect(mood(101, 100), Mood.sad);
+    expect(mood(500, null), Mood.happy);
+    expect(mood(10, 100, recorded: false), Mood.sleepy);
+    expect(mood(101, 100, recorded: false), Mood.sad);
+  });
+
+  test('Goals mood celebrates a finished challenge or a full week', () {
+    Mood mood(int done, int streak, {bool recorded = true}) => goalsMood(
+          noSpendDays: done,
+          target: 3,
+          streak: streak,
+          recordedToday: recorded,
+        );
+
+    expect(mood(3, 1), Mood.celebrate);
+    expect(mood(0, 7), Mood.celebrate);
+    expect(mood(0, 7, recorded: false), Mood.sleepy);
+    expect(mood(0, 0), Mood.happy);
+  });
+
+  testWidgets('Every mood can be drawn', (tester) async {
+    for (final mood in Mood.values) {
+      await tester.pumpWidget(
+        MaterialApp(home: Center(child: Mascot(mood, size: 120))),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   test('Streak counts back from today, or from yesterday', () {

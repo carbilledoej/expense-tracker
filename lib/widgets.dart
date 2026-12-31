@@ -42,14 +42,22 @@ class SectionTitle extends StatelessWidget {
 
 /// A colored area that continues the app bar, with [child] overlapping it.
 class HeaderArea extends StatelessWidget {
-  const HeaderArea({super.key, required this.color, required this.child});
+  const HeaderArea({
+    super.key,
+    required this.color,
+    required this.child,
+    this.top,
+  });
 
   final Color color;
+
+  /// Shown on the color, above [child].
+  final Widget? top;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    final area = Stack(
       children: [
         Positioned(
           top: 0,
@@ -69,6 +77,19 @@ class HeaderArea extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: child,
         ),
+      ],
+    );
+    if (top == null) return area;
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          color: color,
+          padding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
+          child: top,
+        ),
+        area,
       ],
     );
   }

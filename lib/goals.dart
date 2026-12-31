@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
 import 'goals_data.dart';
+import 'mascot.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -108,6 +109,12 @@ class _GoalsViewState extends State<GoalsView> {
 
     final colors = context.colors;
     final recorded = {...spent, ..._noSpend};
+    final mood = goalsMood(
+      noSpendDays: done,
+      target: _target,
+      streak: days,
+      recordedToday: recorded.contains(today),
+    );
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
@@ -119,16 +126,20 @@ class _GoalsViewState extends State<GoalsView> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
               child: Column(
                 children: [
-                  const Icon(
-                    Icons.local_fire_department,
-                    color: Color(0xFFF2502E),
-                    size: 56,
-                  ),
+                  Mascot(mood, size: 140),
+                  const SizedBox(height: 4),
                   Text(
                     '$days-day streak',
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    mood == Mood.happy ? 'Keep it going!' : moodMessage(mood),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const Text(

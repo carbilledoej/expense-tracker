@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
 import 'goals.dart';
+import 'mascot.dart';
 import 'quick_add.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -157,9 +158,12 @@ class HomeView extends StatelessWidget {
       }
     }
 
-    final days = streak(
-      {...expenses.map((e) => dayKey(e.date)), ...noSpend},
-      now,
+    final recorded = {...expenses.map((e) => dayKey(e.date)), ...noSpend};
+    final days = streak(recorded, now);
+    final mood = homeMood(
+      spent: total,
+      budget: limit,
+      recordedToday: recorded.contains(dayKey(now)),
     );
 
     return ListView(
@@ -167,6 +171,13 @@ class HomeView extends StatelessWidget {
       children: [
         HeaderArea(
           color: colors.home,
+          top: MascotSpeech(
+            mood: mood,
+            // Without a budget there is no "left" to talk about.
+            message: mood == Mood.happy && limit == null
+                ? 'Nice, today is recorded!'
+                : moodMessage(mood),
+          ),
           child: SpendingCard(
             label: 'Spent this month',
             total: total,

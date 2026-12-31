@@ -13,6 +13,7 @@ import 'expense_search.dart';
 import 'goals.dart';
 import 'goals_data.dart';
 import 'home.dart';
+import 'mascot.dart';
 import 'quick_add.dart';
 import 'reminder.dart';
 import 'theme.dart';
@@ -344,9 +345,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showMessage(String message) {
+  /// Shows a short message, with the character when [mood] is given.
+  void _showMessage(String message, [Mood? mood]) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        content: mood == null
+            ? Text(message)
+            : Row(
+                children: [
+                  Mascot(mood, size: 56),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(message)),
+                ],
+              ),
+      ),
     );
   }
 
@@ -361,7 +373,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       if (!mounted) return true;
       _showMonth(result.expense.date);
-      _showMessage('Expense saved successfully!');
+      _showMessage(
+        '${moodMessage(Mood.jump)} '
+        '${_formatPeso(result.expense.amount)} saved.',
+        Mood.jump,
+      );
       return true;
     } catch (error) {
       debugPrint('Database saving error: $error');
