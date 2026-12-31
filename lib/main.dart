@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'backup.dart';
+import 'home.dart';
 import 'quick_add.dart';
 
 const expenseCategories = [
@@ -351,6 +352,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadExpenses();
     _loadBudget();
     _loadDue();
+    _loadMonthCount();
+  }
+
+  int _monthCount = 6;
+
+  Future<File> get _monthCountFile async =>
+      File(p.join(await getDatabasesPath(), 'history_months.txt'));
+
+  Future<void> _loadMonthCount() async {
+    try {
+      final file = await _monthCountFile;
+      if (!await file.exists()) return;
+      final value = int.tryParse(await file.readAsString());
+      if (mounted && const [3, 6, 12, 24].contains(value)) {
+        setState(() => _monthCount = value!);
+      }
+    } catch (error) {
+      debugPrint('Setting loading error: $error');
+    }
+  }
+
+  Future<void> _setMonthCount(int value) async {
+    setState(() => _monthCount = value);
+    try {
+      await (await _monthCountFile).writeAsString('$value');
+    } catch (error) {
+      debugPrint('Setting saving error: $error');
+    }
   }
 
   List<Template> _due = [];
@@ -526,11 +555,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  int _tab = 0; // 0 is Home, 1 is Expenses
+
+  Widget _dueCard() {
+    return Card(
+                          child: Column(
+                            children: _due.map((bill) {
+                              return ListTile(
+                                title: Text('${bill.title} is due'),
+                                subtitle: Text(_formatPeso(bill.amount)),
+                                onTap: () => _useTemplate(bill),
+                                leading: const Icon(
+                                  Icons.event_repeat,
+                                  color: Colors.teal,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () => _skipBill(bill),
+                                      child: const Text('Skip'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => _useTemplate(bill),
+                                      child: const Text('Pay'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Expense Tracker'),
+        title: Text(_tab == 0 ? 'Home' : 'Expenses'),
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
         actions: [
@@ -575,7 +637,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 )
-              : SingleChildScrollView(
+              : _tab == 0
+                  ? HomeView(
+                      expenses: _expenses,
+                      budget: _budget,
+                      formatPeso: _formatPeso,
+                      formatDate: _formatDate,
+                      onOpen: _editExpense,
+                      onQuickAdd: _quickAdd,
+                      onSeeAll: () {
+                        _showMonth(DateTime.now());
+                        setState(() => _tab = 1);
+                      },
+                      dueBills: _due.isEmpty ? null : _dueCard(),
+                      monthCount: _monthCount,
+                      onMonthCount: _setMonthCount,
+                    )
+                  : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
                   child: Column(
                     crossAxisAlignment:
@@ -677,38 +755,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                       const SizedBox(height: 24),
 
-                      if (_due.isNotEmpty) ...[
-                        Card(
-                          child: Column(
-                            children: _due.map((bill) {
-                              return ListTile(
-                                title: Text('${bill.title} is due'),
-                                subtitle: Text(_formatPeso(bill.amount)),
-                                onTap: () => _useTemplate(bill),
-                                leading: const Icon(
-                                  Icons.event_repeat,
-                                  color: Colors.teal,
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () => _skipBill(bill),
-                                      child: const Text('Skip'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => _useTemplate(bill),
-                                      child: const Text('Pay'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-
                       const Text(
                         'Expenses',
                         style: TextStyle(fontSize: 20),
@@ -764,6 +810,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 ),
+
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.list), label: 'Expenses'),
+        ],
+      ),
 
       floatingActionButton: FloatingActionButton(
         onPressed: _addExpense,
