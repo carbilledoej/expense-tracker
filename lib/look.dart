@@ -26,20 +26,40 @@ Season seasonOf(DateTime date) => switch (date.month) {
       _ => Season.pasko,
     };
 
+/// The characters to choose from. They are drawn in tarsave.dart and
+/// folklore.dart.
+enum Friend {
+  tarsave('Tarsave'),
+  bakunawa('Bakunawa'),
+  duwende('Duwende'),
+  sirena('Sirena');
+
+  const Friend(this.label);
+
+  final String label;
+}
+
 /// How the user wants the app to look.
 class Look {
-  const Look({this.season});
+  const Look({this.season, this.friend = Friend.tarsave});
 
   /// Null follows the date.
   final Season? season;
+  final Friend friend;
 
   Season seasonOn(DateTime date) => season ?? seasonOf(date);
 
-  Map<String, Object?> toMap() => {'season': season?.name};
+  Map<String, Object?> toMap() => {
+        'season': season?.name,
+        'friend': friend.name,
+      };
 
-  /// A season this version does not know follows the date.
-  factory Look.fromMap(Map<String, dynamic> map) =>
-      Look(season: Season.values.asNameMap()[map['season']]);
+  /// A season this version does not know follows the date, and an unknown
+  /// friend is Tarsave.
+  factory Look.fromMap(Map<String, dynamic> map) => Look(
+        season: Season.values.asNameMap()[map['season']],
+        friend: Friend.values.asNameMap()[map['friend']] ?? Friend.tarsave,
+      );
 }
 
 /// The current look. The whole app changes with it.

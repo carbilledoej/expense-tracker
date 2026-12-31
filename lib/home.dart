@@ -25,13 +25,14 @@ class HomeView extends StatelessWidget {
     this.onMascot,
     required this.monthCount,
     required this.onMonthCount,
-    this.favorites = const [],
-    this.onFavorite,
+    this.templates = const [],
+    this.onTemplate,
     this.noSpend = const {},
   });
 
-  final List<Template> favorites;
-  final void Function(Template)? onFavorite;
+  /// Favorites and bills. The first three are shown.
+  final List<Template> templates;
+  final void Function(Template)? onTemplate;
   final Set<String> noSpend;
 
   final int monthCount;
@@ -51,7 +52,7 @@ class HomeView extends StatelessWidget {
   final Widget? recapCard;
   final VoidCallback? onBudget;
 
-  /// Opens the season themes.
+  /// Opens the seasons and friends.
   final VoidCallback? onMascot;
 
   double _sum(Iterable<Expense> items) =>
@@ -173,16 +174,16 @@ class HomeView extends StatelessWidget {
               const SectionTitle('Quick Add'),
               Row(
                 spacing: 4,
-                // With few favorites, keep the shortcuts together.
-                mainAxisAlignment: favorites.length < 3
+                // With few of them, keep the shortcuts together.
+                mainAxisAlignment: templates.length < 3
                     ? MainAxisAlignment.start
                     : MainAxisAlignment.spaceBetween,
                 children: [
-                  for (final item in favorites.take(3))
+                  for (final item in templates.take(3))
                     _shortcut(
                       CategoryIcon(item.category, size: 58),
                       item.title,
-                      () => onFavorite?.call(item),
+                      () => onTemplate?.call(item),
                     ),
                   _shortcut(
                     Container(
@@ -194,7 +195,7 @@ class HomeView extends StatelessWidget {
                       ),
                       child: const Icon(Icons.more_horiz, size: 32),
                     ),
-                    favorites.isEmpty ? 'Set up' : 'More',
+                    templates.isEmpty ? 'Set up' : 'More',
                     onQuickAdd,
                   ),
                 ],

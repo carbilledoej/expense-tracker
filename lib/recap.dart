@@ -191,7 +191,7 @@ class _RecapScreenState extends State<RecapScreen> {
     }
   }
 
-  /// What Tarsave says. It encourages and never scolds.
+  /// What the friend says. It encourages and never scolds.
   (Mood, String) _greeting(Recap recap) {
     final left = recap.left;
     final previous = recap.previousTotal;

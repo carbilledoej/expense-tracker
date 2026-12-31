@@ -9,6 +9,7 @@ import 'package:expense_tracker/home.dart';
 import 'package:expense_tracker/home_widget.dart';
 import 'package:expense_tracker/mascot.dart';
 import 'package:expense_tracker/motion.dart';
+import 'package:expense_tracker/quick_add.dart';
 import 'package:expense_tracker/welcome.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +47,50 @@ void main() {
     expect(find.text('P50 over your P100 budget'), findsOneWidget);
     expect(find.byKey(const Key('overspent')), findsOneWidget);
     expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
+  });
+
+  testWidgets('Quick Add on Home shows favorites and bills', (tester) async {
+    tester.view.physicalSize = const Size(360, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Template? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeView(
+            expenses: const [],
+            budget: null,
+            formatPeso: (amount) => 'P$amount',
+            onQuickAdd: () {},
+            monthCount: 3,
+            onMonthCount: (_) {},
+            templates: const [
+              Template(title: 'Lunch', amount: 200, category: 'Food'),
+              Template(
+                title: 'Water',
+                amount: 200,
+                category: 'Bills',
+                dueDay: 1,
+              ),
+              Template(
+                title: 'Electric',
+                amount: 1500,
+                category: 'Bills',
+                dueDay: 20,
+              ),
+            ],
+            onTemplate: (item) => tapped = item,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lunch'), findsOneWidget);
+    expect(find.text('Water'), findsOneWidget);
+    await tester.tap(find.text('Electric'));
+    expect(tapped?.dueDay, 20);
   });
 
   testWidgets('The + on the home screen widget is handled once', (

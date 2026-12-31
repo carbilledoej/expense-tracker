@@ -409,7 +409,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   List<Template> _due = [];
-  List<Template> _favorites = [];
+
+  // Favorites first, then bills by due day.
+  List<Template> _templates = [];
 
   Future<void> _loadDue() async {
     try {
@@ -418,7 +420,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       setState(() {
         _due = all.where((t) => t.isDue(now)).toList();
-        _favorites = all.where((t) => t.dueDay == null).toList();
+        _templates = all;
       });
     } catch (error) {
       debugPrint('Bill loading error: $error');
@@ -778,8 +780,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       budgets: _budgets,
       formatPeso: _formatPeso,
       onQuickAdd: _quickAdd,
-      favorites: _favorites,
-      onFavorite: _useTemplate,
+      templates: _templates,
+      onTemplate: _useTemplate,
       noSpend: _noSpend,
       dueBills: _due.isEmpty ? null : _dueCard(),
       recapCard: _showRecapCard
@@ -834,7 +836,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _isLoading || _errorMessage != null ? null : _openRecaps,
             ),
             IconButton(
-              tooltip: 'Change season theme',
+              tooltip: 'Change season and friend',
               icon: const Icon(Icons.palette),
               onPressed: _openLook,
             ),

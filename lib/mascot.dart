@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'folklore.dart';
+import 'look.dart';
 import 'motion.dart';
 import 'tarsave.dart';
 
@@ -16,6 +18,13 @@ abstract class Character {
 
   void paint(Canvas canvas, Mood mood);
 }
+
+Character characterOf(Friend friend) => switch (friend) {
+      Friend.tarsave => const Tarsave(),
+      Friend.bakunawa => const Bakunawa(),
+      Friend.duwende => const Duwende(),
+      Friend.sirena => const Sirena(),
+    };
 
 /// The budget share where the character starts to worry.
 const closeToLimit = 0.8;
@@ -64,7 +73,7 @@ class Mascot extends StatefulWidget {
     super.key,
     required this.size,
     this.bob = false,
-    this.character = const Tarsave(),
+    this.character,
   });
 
   final Mood mood;
@@ -72,7 +81,8 @@ class Mascot extends StatefulWidget {
 
   /// Moves gently up and down for a while in the other moods.
   final bool bob;
-  final Character character;
+  /// Null shows the friend the user chose.
+  final Character? character;
 
   @override
   State<Mascot> createState() => _MascotState();
@@ -135,8 +145,16 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: look,
+      builder: (_, value, _) =>
+          _build(widget.character ?? characterOf(value.friend)),
+    );
+  }
+
+  Widget _build(Character character) {
     return Semantics(
-      label: widget.character.name,
+      label: character.name,
       image: true,
       child: AnimatedBuilder(
         animation: _controller,
@@ -148,7 +166,7 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
         child: RepaintBoundary(
           child: CustomPaint(
             size: Size.square(widget.size),
-            painter: _MascotPainter(widget.character, widget.mood),
+            painter: _MascotPainter(character, widget.mood),
           ),
         ),
       ),
@@ -199,7 +217,7 @@ class MascotSpeech extends StatelessWidget {
         Semantics(
           button: onTap != null,
           onTap: onTap,
-          onTapHint: onTap == null ? null : 'change the season theme',
+          onTapHint: onTap == null ? null : 'change the season and friend',
           child: GestureDetector(
             onTap: onTap,
             excludeFromSemantics: true,

@@ -32,6 +32,12 @@ void main() {
     }
     expect(Look.fromMap({'season': 'snow'}).season, isNull);
     expect(Look.fromMap({}).season, isNull);
+
+    for (final friend in Friend.values) {
+      expect(Look.fromMap(Look(friend: friend).toMap()).friend, friend);
+    }
+    // Saved by step 1 of version 4.0, before there were friends.
+    expect(Look.fromMap({'season': 'pasko'}).friend, Friend.tarsave);
   });
 
   testWidgets('Picking a season saves it, and the switch follows the date', (
@@ -65,6 +71,29 @@ void main() {
 
     expect(saved, [...Season.values, null]);
     expect(shown(), seasonOf(DateTime.now()));
+
+    // A new friend keeps the season, and shows everywhere at once.
+    await tester.tap(find.text('Pasko'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Duwende'));
+    await tester.tap(find.text('Duwende'));
+    await tester.pumpAndSettle();
+    expect(look.value.friend, Friend.duwende);
+    expect(look.value.season, Season.pasko);
+    expect(find.textContaining("I'm Duwende"), findsOneWidget);
+  });
+
+  testWidgets('Every friend can be drawn in every mood', (tester) async {
+    for (final friend in Friend.values) {
+      look.value = Look(friend: friend);
+      for (final mood in Mood.values) {
+        await tester.pumpWidget(
+          MaterialApp(home: Center(child: Mascot(mood, size: 120))),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.bySemanticsLabel(friend.label), findsOneWidget);
+      }
+    }
   });
 
   testWidgets('Every season can be drawn in light and dark', (tester) async {

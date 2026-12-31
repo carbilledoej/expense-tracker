@@ -47,7 +47,7 @@ class Tarsave extends Character {
     drawOval(canvas, 120, 126, 7, 5, _line);
 
     _mouth(canvas, mood);
-    _coin(canvas);
+    drawCoin(canvas, 120, 194);
     _arms(canvas, mood);
 
     if (mood == Mood.sad) {
@@ -57,13 +57,7 @@ class Tarsave extends Character {
         const Color(0xFF3DA9FC),
       );
     }
-    if (mood == Mood.sleepy) {
-      const zzz = 'M 200 22 L 216 22 L 200 40 L 216 40 '
-          'M 222 0 L 233 0 L 222 13 L 233 13';
-      // The white edge keeps it readable in dark mode.
-      drawStroke(canvas, zzz, const Color(0xFFFFFFFF), 9);
-      drawStroke(canvas, zzz, const Color(0xFF4B4E9E), 5);
-    }
+    if (mood == Mood.sleepy) drawSleep(canvas, 0);
   }
 
   void _eyes(Canvas canvas, Mood mood) {
@@ -134,19 +128,6 @@ class Tarsave extends Character {
         drawOval(canvas, 120, 142, 7, 7, _line);
         drawOval(canvas, 120, 142, 3, 3, _red);
     }
-  }
-
-  void _coin(Canvas canvas) {
-    drawOval(canvas, 120, 194, 23, 23, const Color(0xFFD99400));
-    drawOval(canvas, 120, 194, 19, 19, const Color(0xFFFFD43B));
-    // The peso sign.
-    drawStroke(
-      canvas,
-      'M 115 205 L 115 183 L 121 183 C 129 183 129 195 121 195 L 115 195 '
-      'M 109 187 L 132 187 M 109 191 L 132 191',
-      const Color(0xFF9A6500),
-      3,
-    );
   }
 
   void _arms(Canvas canvas, Mood mood) {

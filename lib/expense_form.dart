@@ -66,7 +66,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   bool _replaceAmount = false;
   bool _showError = false;
 
-  /// Tarsave jumps as soon as there is an amount to save.
+  /// The friend jumps as soon as there is an amount to save.
   Mood get _mood {
     if (_showError) return Mood.worried;
     return (double.tryParse(_amount) ?? 0) > 0 ? Mood.jump : Mood.happy;
