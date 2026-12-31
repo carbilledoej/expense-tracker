@@ -75,6 +75,13 @@ class ExpenseWidget : AppWidgetProvider() {
                     R.id.widget_bar,
                     if (budget != null && !over) View.VISIBLE else View.GONE,
                 )
+                if (over) {
+                    // The budget as a part of the spending. The limits keep
+                    // both colors wide enough to see.
+                    val share = (budget!! / spent * 100).toInt().coerceIn(8, 86)
+                    setProgressBar(R.id.widget_bar_over, 100, share, false)
+                    setInt(R.id.widget_bar_over, "setSecondaryProgress", share + 2)
+                }
                 setViewVisibility(
                     R.id.widget_bar_over,
                     if (over) View.VISIBLE else View.GONE,

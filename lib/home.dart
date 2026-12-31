@@ -20,6 +20,7 @@ class HomeView extends StatelessWidget {
     required this.onQuickAdd,
     this.dueBills,
     this.budgetPrompt,
+    this.recapCard,
     this.onBudget,
     required this.monthCount,
     required this.onMonthCount,
@@ -44,6 +45,9 @@ class HomeView extends StatelessWidget {
   final VoidCallback onQuickAdd;
   final Widget? dueBills;
   final Widget? budgetPrompt;
+
+  /// Opens the recap of the month that ended.
+  final Widget? recapCard;
   final VoidCallback? onBudget;
 
   double _sum(Iterable<Expense> items) =>
@@ -149,6 +153,10 @@ class HomeView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (recapCard != null) ...[
+                recapCard!,
+                const SizedBox(height: 12),
+              ],
               if (budgetPrompt != null) ...[
                 budgetPrompt!,
                 const SizedBox(height: 12),

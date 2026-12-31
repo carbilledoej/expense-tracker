@@ -117,6 +117,46 @@ class HeaderArea extends StatelessWidget {
   }
 }
 
+/// The bar when over budget. The whole bar is the spending: yellow up to the
+/// budget, a white mark, then the overspent part in red.
+class _OverspentBar extends StatelessWidget {
+  const _OverspentBar({required this.budgetShare});
+
+  /// The budget as a part of the spending, between 0 and 1.
+  final double budgetShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        height: 16,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Wide enough to notice even when only a little over.
+            final red = (box.maxWidth * (1 - budgetShare))
+                .clamp(24.0, box.maxWidth * 0.9);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: ColoredBox(color: colors.bar)),
+                const SizedBox(width: 4, child: ColoredBox(color: Colors.white)),
+                SizedBox(
+                  key: const Key('overspent'),
+                  width: red,
+                  child: ColoredBox(color: colors.overBudget),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// The big card with the month's total and the budget bar.
 class SpendingCard extends StatelessWidget {
   const SpendingCard({
@@ -173,13 +213,16 @@ class SpendingCard extends StatelessWidget {
             ),
             if (limit != null) ...[
               const SizedBox(height: 8),
-              FillBar(
-                (total / limit).clamp(0.0, 1.0),
-                minHeight: 16,
-                borderRadius: BorderRadius.circular(8),
-                backgroundColor: colors.track,
-                color: total > limit ? colors.warning : colors.bar,
-              ),
+              if (total > limit)
+                _OverspentBar(budgetShare: limit / total)
+              else
+                FillBar(
+                  total / limit,
+                  minHeight: 16,
+                  borderRadius: BorderRadius.circular(8),
+                  backgroundColor: colors.track,
+                  color: colors.bar,
+                ),
             ],
             const SizedBox(height: 8),
             Text(detail),

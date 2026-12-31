@@ -44,6 +44,7 @@ void main() {
 
     expect(find.text('P150'), findsWidgets);
     expect(find.text('P50 over your P100 budget'), findsOneWidget);
+    expect(find.byKey(const Key('overspent')), findsOneWidget);
     expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
   });
 

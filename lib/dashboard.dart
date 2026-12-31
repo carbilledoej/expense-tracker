@@ -18,6 +18,8 @@ import 'home_widget.dart';
 import 'mascot.dart';
 import 'motion.dart';
 import 'quick_add.dart';
+import 'recap.dart';
+import 'recap_data.dart';
 import 'reminder.dart';
 import 'theme.dart';
 import 'wallet.dart';
@@ -137,6 +139,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (error) {
       debugPrint('Budget question saving error: $error');
     }
+  }
+
+  // The last month whose recap card was opened or dismissed. Null until
+  // it is loaded.
+  String? _recapSeen;
+
+  DateTime get _lastMonth {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month - 1);
+  }
+
+  bool get _showRecapCard =>
+      _recapSeen != null &&
+      _recapSeen != budgetKey(_lastMonth) &&
+      recapMonths(_expenses, DateTime.now()).contains(_lastMonth);
+
+  Future<void> _loadSeen() async {
+    var seen = '';
+    try {
+      seen = await loadRecapSeen();
+    } catch (error) {
+      debugPrint('Recap loading error: $error');
+    }
+    if (mounted) setState(() => _recapSeen = seen);
+  }
+
+  /// Hides the recap card until the next month ends.
+  Future<void> _dismissRecap() async {
+    final month = budgetKey(_lastMonth);
+    setState(() => _recapSeen = month);
+    try {
+      await saveRecapSeen(month);
+    } catch (error) {
+      debugPrint('Recap saving error: $error');
+    }
+  }
+
+  Future<void> _openRecap(DateTime month) async {
+    if (month == _lastMonth) _dismissRecap();
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecapScreen(
+          month: month,
+          expenses: _expenses,
+          budgets: _budgets,
+          noSpend: _noSpend,
+          formatPeso: _formatPeso,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openRecaps() async {
+    // The Goals tab may have changed the no-spend days.
+    await _loadNoSpend();
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecapListScreen(
+          expenses: _expenses,
+          budgets: _budgets,
+          noSpend: _noSpend,
+          formatPeso: _formatPeso,
+          onOpen: _openRecap,
+        ),
+      ),
+    );
   }
 
   Widget _budgetPrompt() {
@@ -273,6 +344,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadDue();
     _loadMonthCount();
     _loadNoSpend();
+    _loadSeen();
     restoreReminder();
     listenToHomeWidget(() {
       // A form that is already open may hold unsaved text.
@@ -705,7 +777,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onFavorite: _useTemplate,
       noSpend: _noSpend,
       dueBills: _due.isEmpty ? null : _dueCard(),
-      budgetPrompt: _askBudget ? _budgetPrompt() : null,
+      recapCard: _showRecapCard
+          ? RecapCard(
+              month: _lastMonth,
+              onOpen: () => _openRecap(_lastMonth),
+              onDismiss: _dismissRecap,
+            )
+          : null,
+      // One card at a time: the budget question waits for the recap.
+      budgetPrompt: _recapSeen != null && !_showRecapCard && _askBudget
+          ? _budgetPrompt()
+          : null,
       onBudget: _setBudget,
       monthCount: _monthCount,
       onMonthCount: _setMonthCount,
@@ -732,17 +814,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
           scrolledUnderElevation: 0,
           actions: [
             IconButton(
-              tooltip: 'Monthly budget',
+              tooltip: 'Set monthly budget',
               icon: const Icon(Icons.savings),
               onPressed:
                   _isLoading || _errorMessage != null ? null : _setBudget,
             ),
             IconButton(
-              tooltip: 'Search',
+              tooltip: 'See monthly recaps',
+              icon: const Icon(Icons.insights),
+              onPressed:
+                  _isLoading || _errorMessage != null ? null : _openRecaps,
+            ),
+            IconButton(
+              tooltip: 'Search expenses',
               icon: const Icon(Icons.search),
               onPressed: _isLoading ? null : _search,
             ),
             PopupMenuButton<String>(
+              tooltip: 'Wallet check, reminder, backup and more',
               enabled: !_isLoading && _errorMessage == null,
               onSelected: _onMenu,
               itemBuilder: (_) => const [

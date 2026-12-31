@@ -1,15 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Over budget. The whole bar is the spending: yellow up to the budget, a
+     white mark (the secondary progress), then the overspent part in red. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>
-            <solid android:color="@color/widget_track" />
+            <solid android:color="@color/widget_accent" />
             <corners android:radius="5dp" />
         </shape>
+    </item>
+    <item android:id="@android:id/secondaryProgress">
+        <clip>
+            <shape>
+                <solid android:color="@color/widget_on_main" />
+                <corners android:radius="5dp" />
+            </shape>
+        </clip>
     </item>
     <item android:id="@android:id/progress">
         <clip>
             <shape>
-                <solid android:color="@color/widget_warning" />
+                <solid android:color="@color/widget_bar" />
                 <corners android:radius="5dp" />
             </shape>
         </clip>

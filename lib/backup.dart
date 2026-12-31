@@ -9,6 +9,7 @@ import 'database.dart';
 import 'expense.dart';
 import 'goals_data.dart';
 import 'quick_add.dart';
+import 'recap_data.dart';
 
 String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
@@ -39,9 +40,11 @@ Future<bool> saveBackup(
 ) async {
   final templates = await getTemplates();
   final goals = await _currentGoals();
+  final savings = await loadSavings();
   final data = {
     'budget': budget,
     'budgets': budgets,
+    'savings': savings,
     'goals': goals?.toMap(),
     'templates': templates.map((t) => t.toMap()).toList(),
     'expenses': expenses.map((e) => e.toMap()).toList(),
@@ -99,6 +102,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
     data['budgets'] as Map<String, dynamic>? ?? {},
   );
 
+  // Backups made before version 3.8 have no savings.
+  final savings = savingsFromMap(
+    data['savings'] as Map<String, dynamic>? ?? {},
+  );
+
   // Count what we already have, so identical entries are not doubled.
   final existing = <String, int>{};
   for (final e in await ExpenseDatabase.instance.getExpenses()) {
@@ -133,6 +141,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
   if (budgets.isNotEmpty) {
     // Budgets already on this phone win.
     await saveBudgetHistory({...budgets, ...await loadBudgetHistory()});
+  }
+
+  if (savings.isNotEmpty) {
+    // Amounts already on this phone win.
+    await saveSavings({...savings, ...await loadSavings()});
   }
 
   return (added: added, budget: (data['budget'] as num?)?.toDouble());
