@@ -17,7 +17,7 @@ class ExpenseTrackerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Expense Tracker',
+      title: 'AlkanSaya',
       debugShowCheckedModeBanner: false,
       // The phone's light or dark setting picks one of these.
       theme: buildTheme(AppColors.light, Brightness.light),

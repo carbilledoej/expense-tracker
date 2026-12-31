@@ -126,6 +126,7 @@ class SpendingCard extends StatelessWidget {
     required this.budget,
     required this.detail,
     required this.formatPeso,
+    this.hint,
     this.onTap,
   });
 
@@ -136,6 +137,9 @@ class SpendingCard extends StatelessWidget {
   final double total;
   final double? budget;
   final String detail;
+
+  /// A quieter line under [detail].
+  final String? hint;
   final String Function(double) formatPeso;
 
   @override
@@ -179,6 +183,17 @@ class SpendingCard extends StatelessWidget {
             ],
             const SizedBox(height: 8),
             Text(detail),
+            if (hint != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                hint!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: colors.onMain.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -14,6 +14,7 @@ import 'expense_search.dart';
 import 'goals.dart';
 import 'goals_data.dart';
 import 'home.dart';
+import 'home_widget.dart';
 import 'mascot.dart';
 import 'motion.dart';
 import 'quick_add.dart';
@@ -162,6 +163,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await file.writeAsString(text);
       if (!mounted) return;
       setState(() => _budget = double.tryParse(text));
+      refreshHomeWidget();
       await _syncBudgets();
     } catch (error) {
       debugPrint('Budget saving error: $error');
@@ -272,6 +274,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadMonthCount();
     _loadNoSpend();
     restoreReminder();
+    listenToHomeWidget(() {
+      // A form that is already open may hold unsaved text.
+      if (mounted && !_formOpen) _addExpense();
+    });
     // The app can stay open in the background until a new month starts.
     _lifecycle = AppLifecycleListener(onResume: () => setState(() {}));
   }
@@ -387,6 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isLoading = false;
         _errorMessage = null;
       });
+      refreshHomeWidget();
     } catch (error) {
       if (!mounted) return;
 
@@ -421,13 +428,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  Future<FormResult?> _openForm([Expense? expense]) {
-    return Navigator.push<FormResult>(
+  bool _formOpen = false;
+
+  Future<FormResult?> _openForm([Expense? expense]) async {
+    _formOpen = true;
+    final result = await Navigator.push<FormResult>(
       context,
       MaterialPageRoute(
         builder: (_) => ExpenseFormScreen(expense: expense),
       ),
     );
+    _formOpen = false;
+    return result;
   }
 
   /// Shows a short message, with the character when [mood] is given.
@@ -688,16 +700,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       budget: _budget,
       budgets: _budgets,
       formatPeso: _formatPeso,
-      formatDate: _formatDate,
-      onOpen: _editExpense,
       onQuickAdd: _quickAdd,
       favorites: _favorites,
       onFavorite: _useTemplate,
       noSpend: _noSpend,
-      onSeeAll: () {
-        _showMonth(DateTime.now());
-        setState(() => _tab = 1);
-      },
       dueBills: _due.isEmpty ? null : _dueCard(),
       budgetPrompt: _askBudget ? _budgetPrompt() : null,
       onBudget: _setBudget,

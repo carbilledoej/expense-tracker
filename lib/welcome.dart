@@ -85,7 +85,7 @@ class WelcomeScreen extends StatelessWidget {
                       const Mascot(Mood.happy, size: 220, bob: true),
                       const SizedBox(height: 20),
                       Text(
-                        'Expense Tracker',
+                        'AlkanSaya',
                         textAlign: TextAlign.center,
                         style: style(34),
                       ),

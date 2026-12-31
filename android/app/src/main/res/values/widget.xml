@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget. The colors are the ones in lib/theme.dart. -->
+<resources>
+    <string name="widget_name">AlkanSaya</string>
+    <string name="widget_description">This month\'s spending and budget</string>
+    <string name="widget_add">Add expense</string>
+
+    <color name="widget_main">#00796B</color>
+    <color name="widget_on_main">#FFFFFF</color>
+    <color name="widget_track">#005A50</color>
+    <color name="widget_bar">#FFC933</color>
+    <color name="widget_warning">#FF8A6B</color>
+    <color name="widget_accent">#F2502E</color>
+
+    <dimen name="widget_radius">24dp</dimen>
+</resources>

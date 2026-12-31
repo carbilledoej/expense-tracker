@@ -2,7 +2,7 @@
     <!-- Restores the daily reminder after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="Expense Tracker"
+        android:label="AlkanSaya"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -32,6 +32,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The home screen widget. -->
+        <receiver
+            android:name=".ExpenseWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/expense_widget_info" />
+        </receiver>
         <!-- Show the daily reminder, and reschedule it after a restart. -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

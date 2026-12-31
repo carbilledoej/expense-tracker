@@ -6,9 +6,11 @@ import 'package:expense_tracker/expense_form.dart';
 import 'package:expense_tracker/goals.dart';
 import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/home.dart';
+import 'package:expense_tracker/home_widget.dart';
 import 'package:expense_tracker/mascot.dart';
 import 'package:expense_tracker/motion.dart';
 import 'package:expense_tracker/welcome.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,10 +31,7 @@ void main() {
             ],
             budget: 100,
             formatPeso: (amount) => 'P${amount.toStringAsFixed(0)}',
-            formatDate: (_) => 'today',
-            onOpen: (_) {},
             onQuickAdd: () {},
-            onSeeAll: () {},
             monthCount: 3,
             onMonthCount: (_) {},
           ),
@@ -46,6 +45,34 @@ void main() {
     expect(find.text('P150'), findsWidgets);
     expect(find.text('P50 over your P100 budget'), findsOneWidget);
     expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
+  });
+
+  testWidgets('The + on the home screen widget is handled once', (
+    tester,
+  ) async {
+    const channel = MethodChannel('alkansaya/widget');
+    var waiting = true;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method != 'takeAdd') return null;
+      final add = waiting;
+      waiting = false;
+      return add;
+    });
+
+    var added = 0;
+    listenToHomeWidget(() => added++);
+    await tester.pump();
+    expect(added, 1);
+
+    listenToHomeWidget(() => added++);
+    await tester.pump();
+    expect(added, 1);
+
+    channel.setMethodCallHandler(null);
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
   });
 
   testWidgets('Numbers count from the old value to the new one', (
@@ -117,7 +144,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: WelcomeScreen(next: (_) => const Text('dashboard'))),
     );
-    expect(find.text('Expense Tracker'), findsOneWidget);
+    expect(find.text('AlkanSaya'), findsOneWidget);
     expect(find.text(slogan), findsOneWidget);
 
     await tester.tap(find.text('Get started'));

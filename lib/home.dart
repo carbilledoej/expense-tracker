@@ -5,7 +5,6 @@ import 'budget_history.dart';
 import 'expense.dart';
 import 'goals.dart';
 import 'mascot.dart';
-import 'motion.dart';
 import 'quick_add.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -18,10 +17,7 @@ class HomeView extends StatelessWidget {
     required this.budget,
     this.budgets = const {},
     required this.formatPeso,
-    required this.formatDate,
-    required this.onOpen,
     required this.onQuickAdd,
-    required this.onSeeAll,
     this.dueBills,
     this.budgetPrompt,
     this.onBudget,
@@ -45,10 +41,7 @@ class HomeView extends StatelessWidget {
   /// The budgets of past months, for the graph.
   final BudgetHistory budgets;
   final String Function(double) formatPeso;
-  final String Function(DateTime) formatDate;
-  final void Function(Expense) onOpen;
   final VoidCallback onQuickAdd;
-  final VoidCallback onSeeAll;
   final Widget? dueBills;
   final Widget? budgetPrompt;
   final VoidCallback? onBudget;
@@ -65,45 +58,6 @@ class HomeView extends StatelessWidget {
         spent: _sum(_inMonth(month)),
         budget: isCurrent ? budget : plannedBudget(budgets, month),
       );
-
-  /// A small colored box with a label and a value.
-  Widget _tile(Color color, IconData icon, Color iconColor, String label,
-      double value, String Function(double) format) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 30),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: CountUp(
-                      value,
-                      format: format,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   /// A round shortcut under Quick Add.
   Widget _shortcut(Widget icon, String label, VoidCallback onTap) {
@@ -137,15 +91,6 @@ class HomeView extends StatelessWidget {
     final now = DateTime.now();
     final thisMonth = _inMonth(now).toList();
     final total = _sum(thisMonth);
-    final today = _sum(thisMonth.where((e) => e.date.day == now.day));
-
-    final categories = <String, double>{};
-    for (final e in thisMonth) {
-      categories[e.category] = (categories[e.category] ?? 0) + e.amount;
-    }
-    final top = categories.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
     // Oldest month first.
     final history = [
       for (var i = monthCount - 1; i >= 0; i--)
@@ -153,6 +98,7 @@ class HomeView extends StatelessWidget {
     ];
 
     String budgetText = 'Tap here to set a budget.';
+    String? dailyHint;
     final limit = budget;
     if (limit != null) {
       final left = limit - total;
@@ -161,17 +107,16 @@ class HomeView extends StatelessWidget {
         budgetText =
             '${formatPeso(-left)} over your ${formatPeso(limit)} budget';
       } else {
-        final advice = daysLeft == 1
-            ? 'Last day of the month'
-            : '$daysLeft days left, about '
-                '${formatPeso(left / daysLeft)} per day';
-        budgetText =
-            '${formatPeso(left)} left of ${formatPeso(limit)}\n$advice';
+        budgetText = '${formatPeso(left)} left of ${formatPeso(limit)}';
+        // On the last day it would only repeat the amount left.
+        if (left > 0 && daysLeft > 1) {
+          dailyHint =
+              'You can spend about ${formatPeso(left / daysLeft)} a day';
+        }
       }
     }
 
     final recorded = {...expenses.map((e) => dayKey(e.date)), ...noSpend};
-    final days = streak(recorded, now);
     final mood = homeMood(
       spent: total,
       budget: limit,
@@ -194,6 +139,7 @@ class HomeView extends StatelessWidget {
             total: total,
             budget: budget,
             detail: budgetText,
+            hint: dailyHint,
             formatPeso: formatPeso,
             onTap: onBudget,
           ),
@@ -206,34 +152,6 @@ class HomeView extends StatelessWidget {
               if (budgetPrompt != null) ...[
                 budgetPrompt!,
                 const SizedBox(height: 12),
-              ],
-              Row(
-                spacing: 12,
-                children: [
-                  _tile(colors.today, Icons.today, const Color(0xFF1E88E5),
-                      'Today', today, formatPeso),
-                  _tile(colors.streak, Icons.local_fire_department,
-                      const Color(0xFFF2502E), 'Streak',
-                      days.toDouble(),
-                      (n) => n.round() == 1 ? '1 day' : '${n.round()} days'),
-                ],
-              ),
-              if (top.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Card(
-                  child: ListTile(
-                    leading: CategoryIcon(top.first.key),
-                    title: const Text('Top category'),
-                    subtitle: Text(top.first.key),
-                    trailing: Text(
-                      formatPeso(top.first.value),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
               ],
               if (dueBills != null) ...[
                 const SectionTitle('Bills Due'),
@@ -286,34 +204,6 @@ class HomeView extends StatelessWidget {
                 ],
               ),
               BudgetChart(months: history, formatPeso: formatPeso),
-              const SectionTitle('Latest Expenses'),
-              if (expenses.isEmpty)
-                const Text('No expenses yet. Tap + to add one.'),
-              // The list is already sorted with the newest first.
-              for (final e in expenses.take(5))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CategoryIcon(e.category),
-                  title: Text(
-                    e.title,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text('${e.category} • ${formatDate(e.date)}'),
-                  trailing: Text(
-                    formatPeso(e.amount),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  onTap: () => onOpen(e),
-                ),
-              Center(
-                child: TextButton(
-                  onPressed: onSeeAll,
-                  child: const Text('See all expenses'),
-                ),
-              ),
             ],
           ),
         ),
