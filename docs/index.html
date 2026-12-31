@@ -23,7 +23,7 @@ p{margin:0 0 12px}
 .card{background:var(--card);border:2px solid var(--line);border-top:6px solid var(--sun);border-radius:18px;padding:22px}
 .card p{color:var(--mute);margin:0}
 .shots{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
-.shots img{width:240px;max-width:100%;height:auto;border-radius:22px;border:2px solid var(--line)}
+.shots img{width:220px;max-width:100%;height:auto;border-radius:22px;border:2px solid var(--line)}
 .shots:not(:has(img)),.screens:not(:has(img)){display:none}
 footer{text-align:center;color:var(--mute);padding:56px 0 40px}
 </style>
@@ -39,9 +39,11 @@ footer{text-align:center;color:var(--mute);padding:56px 0 40px}
 <section class="screens">
 <h2>Take a look</h2>
 <div class="shots">
-<img src="screen1.png" alt="AlkanSaya screenshot 1" onerror="this.remove()">
-<img src="screen2.png" alt="AlkanSaya screenshot 2" onerror="this.remove()">
-<img src="screen3.png" alt="AlkanSaya screenshot 3" onerror="this.remove()">
+<img src="Screenshot_20261231_155619.jpg" alt="Home screen with monthly spending" onerror="if(this.src.endsWith('.jpg'))this.src=this.src.slice(0,-4)+'.png';else this.remove()">
+<img src="Screenshot_20261231_155657.jpg" alt="Adding an expense with the number pad" onerror="if(this.src.endsWith('.jpg'))this.src=this.src.slice(0,-4)+'.png';else this.remove()">
+<img src="Screenshot_20261231_155626.jpg" alt="Budget vs spending graph" onerror="if(this.src.endsWith('.jpg'))this.src=this.src.slice(0,-4)+'.png';else this.remove()">
+<img src="Screenshot_20261231_155636.jpg" alt="Monthly list of expenses" onerror="if(this.src.endsWith('.jpg'))this.src=this.src.slice(0,-4)+'.png';else this.remove()">
+<img src="Screenshot_20261231_155643.jpg" alt="Goals and streaks" onerror="if(this.src.endsWith('.jpg'))this.src=this.src.slice(0,-4)+'.png';else this.remove()">
 </div>
 </section>
 <section>
