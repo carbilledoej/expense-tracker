@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlkanSaya | Expense tracker for Android</title>
+<meta name="description" content="AlkanSaya is a playful expense tracker for Android with a tarsier mascot.">
+<style>
+:root{color-scheme:light;--bg:#fff8ec;--card:#fff;--fg:#2b2140;--mute:#665c7a;--accent:#6b3fd4;--sun:#ffc43d;--line:#eadfc8}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181326;--card:#231c38;--fg:#f4f0ff;--mute:#b9b0d0;--accent:#b79bff;--line:#3b3157}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:920px;margin:auto;padding:0 24px}
+a{color:var(--accent)}
+header{text-align:center;padding:64px 0 40px}
+h1{font-size:clamp(2.8rem,12vw,5rem);line-height:1;margin:0 0 16px;color:var(--accent)}
+h2{text-align:center;margin:48px 0 24px}
+h3{margin:0 0 6px;font-size:1.1rem}
+p{margin:0 0 12px}
+.lead{font-size:1.25rem;max-width:32em;margin:0 auto}
+.mascot{width:180px;max-width:60%;height:auto;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:var(--card);border:2px solid var(--line);border-top:6px solid var(--sun);border-radius:18px;padding:22px}
+.card p{color:var(--mute);margin:0}
+.shots{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.shots img{width:240px;max-width:100%;height:auto;border-radius:22px;border:2px solid var(--line)}
+.shots:not(:has(img)),.screens:not(:has(img)){display:none}
+footer{text-align:center;color:var(--mute);padding:56px 0 40px}
+</style>
+</head>
+<body>
+<header class="wrap">
+<img class="mascot" src="mascot.png" alt="AlkanSaya tarsier mascot" onerror="this.remove()">
+<h1>AlkanSaya</h1>
+<p><strong>Ipon with saya: every peso counts.</strong></p>
+<p class="lead">An expense tracker for Android that makes logging your spending less of a chore, with a little tarsier for company.</p>
+</header>
+<main class="wrap">
+<section class="screens">
+<h2>Take a look</h2>
+<div class="shots">
+<img src="screen1.png" alt="AlkanSaya screenshot 1" onerror="this.remove()">
+<img src="screen2.png" alt="AlkanSaya screenshot 2" onerror="this.remove()">
+<img src="screen3.png" alt="AlkanSaya screenshot 3" onerror="this.remove()">
+</div>
+</section>
+<section>
+<h2>What it does</h2>
+<div class="grid">
+<div class="card"><h3>Quick entry</h3><p>A built-in number pad and favorites make adding an expense fast.</p></div>
+<div class="card"><h3>Monthly bills</h3><p>Keep regular bills handy instead of typing them again.</p></div>
+<div class="card"><h3>Budget tracking</h3><p>Set a monthly budget and compare planned and actual spending on a graph.</p></div>
+<div class="card"><h3>Clear summaries</h3><p>Monthly totals and category summaries show where your money goes.</p></div>
+<div class="card"><h3>Search</h3><p>Find a past expense without scrolling through everything.</p></div>
+<div class="card"><h3>Backup and restore</h3><p>Export your records and bring them back when you need them.</p></div>
+</div>
+</section>
+<section>
+<h2>Built with</h2>
+<p style="text-align:center">Flutter, Dart and SQLite, developed with AI assistance. No bank or card connection needed.</p>
+</section>
+</main>
+<footer class="wrap">Made by <a href="https://carbilledoej.github.io/">Emmanuel John Carbilledo</a></footer>
+</body>
+</html>
