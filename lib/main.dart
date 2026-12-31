@@ -1,0 +1,696 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ExpenseTrackerApp());
+}
+
+/// What the form screen sends back to the dashboard.
+typedef FormResult = ({Expense expense, bool delete});
+
+// =====================================================
+// APPLICATION
+// =====================================================
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Expense Tracker',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.teal,
+        ),
+        useMaterial3: true,
+      ),
+      home: const DashboardScreen(),
+    );
+  }
+}
+
+// =====================================================
+// EXPENSE MODEL
+// =====================================================
+
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+  final String category;
+  final DateTime date;
+
+  const Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  Map<String, Object?> toMap() {
+    return {
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'date': date.toIso8601String(),
+    };
+  }
+
+  factory Expense.fromMap(Map<String, Object?> map) {
+    return Expense(
+      id: map['id'] as int,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      date: DateTime.parse(map['date'] as String),
+    );
+  }
+}
+
+// =====================================================
+// DATABASE SERVICE
+// =====================================================
+
+class ExpenseDatabase {
+  ExpenseDatabase._();
+
+  static final ExpenseDatabase instance = ExpenseDatabase._();
+
+  Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) {
+      return _database!;
+    }
+
+    final databasePath = await getDatabasesPath();
+
+    final fullPath = p.join(
+      databasePath,
+      'expense_tracker.db',
+    );
+
+    _database = await openDatabase(
+      fullPath,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL
+          )
+        ''');
+      },
+    );
+
+    return _database!;
+  }
+
+  Future<int> insertExpense(Expense expense) async {
+    final db = await database;
+
+    return db.insert(
+      'expenses',
+      expense.toMap(),
+    );
+  }
+
+  Future<List<Expense>> getExpenses() async {
+    final db = await database;
+
+    final rows = await db.query(
+      'expenses',
+      orderBy: 'date DESC, id DESC',
+    );
+
+    return rows.map(Expense.fromMap).toList();
+  }
+
+  /// Returns the number of rows changed (0 if the ID was not found).
+  Future<int> updateExpense(Expense expense) async {
+    final db = await database;
+
+    return db.update(
+      'expenses',
+      expense.toMap(),
+      where: 'id = ?',
+      whereArgs: [expense.id],
+    );
+  }
+
+  /// Returns the number of rows deleted.
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+
+    return db.delete(
+      'expenses',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+}
+
+// =====================================================
+// DASHBOARD
+// =====================================================
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() =>
+      _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  List<Expense> _expenses = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExpenses();
+  }
+
+  Future<void> _loadExpenses() async {
+    try {
+      final expenses =
+          await ExpenseDatabase.instance.getExpenses();
+
+      if (!mounted) return;
+
+      setState(() {
+        _expenses = expenses;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Unable to load expenses.';
+      });
+
+      debugPrint('Database loading error: $error');
+    }
+  }
+
+  double get _totalExpenses {
+    return _expenses.fold<double>(
+      0,
+      (sum, expense) => sum + expense.amount,
+    );
+  }
+
+  String _formatPeso(double amount) {
+    final parts = amount.toStringAsFixed(2).split('.');
+
+    final wholeNumber = parts[0].replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ',',
+    );
+
+    return '₱$wholeNumber.${parts[1]}';
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  IconData _categoryIcon(String category) {
+    switch (category) {
+      case 'Food':
+        return Icons.restaurant;
+      case 'Transportation':
+        return Icons.directions_bus;
+      case 'Shopping':
+        return Icons.shopping_bag;
+      case 'Bills':
+        return Icons.receipt_long;
+      case 'Entertainment':
+        return Icons.movie;
+      default:
+        return Icons.category;
+    }
+  }
+
+  Future<FormResult?> _openForm([Expense? expense]) {
+    return Navigator.push<FormResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ExpenseFormScreen(expense: expense),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _addExpense() async {
+    final result = await _openForm();
+
+    if (result == null || !mounted) return;
+
+    try {
+      await ExpenseDatabase.instance.insertExpense(result.expense);
+      await _loadExpenses();
+
+      if (!mounted) return;
+      _showMessage('Expense saved successfully!');
+    } catch (error) {
+      debugPrint('Database saving error: $error');
+
+      if (!mounted) return;
+      _showMessage('Failed to save expense.');
+    }
+  }
+
+  Future<void> _editExpense(Expense original) async {
+    final result = await _openForm(original);
+
+    if (result == null || !mounted) return;
+
+    final action = result.delete ? 'delete' : 'update';
+
+    try {
+      final count = result.delete
+          ? await ExpenseDatabase.instance.deleteExpense(original.id!)
+          : await ExpenseDatabase.instance.updateExpense(result.expense);
+
+      await _loadExpenses();
+
+      if (!mounted) return;
+      _showMessage(
+        count == 1 ? 'Expense ${action}d successfully!' : 'Expense not found.',
+      );
+    } catch (error) {
+      debugPrint('Database $action error: $error');
+
+      if (!mounted) return;
+      _showMessage('Failed to $action expense.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+        backgroundColor: Colors.teal,
+        foregroundColor: Colors.white,
+      ),
+
+      body: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : _errorMessage != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_errorMessage!),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () {
+                          setState(() {
+                            _isLoading = true;
+                          });
+                          _loadExpenses();
+                        },
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Monthly Overview',
+                        style: TextStyle(fontSize: 20),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              const Text('Total Expenses'),
+
+                              const SizedBox(height: 10),
+
+                              Text(
+                                _formatPeso(_totalExpenses),
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.teal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      const Text(
+                        'Recent Expenses',
+                        style: TextStyle(fontSize: 20),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      if (_expenses.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: 30,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'No expenses yet. Tap + to add one.',
+                            ),
+                          ),
+                        )
+                      else
+                        Card(
+                          child: Column(
+                            children: _expenses.map((expense) {
+                              return ListTile(
+                                onTap: () => _editExpense(expense),
+                                leading: CircleAvatar(
+                                  backgroundColor:
+                                      Colors.teal.shade100,
+                                  child: Icon(
+                                    _categoryIcon(
+                                      expense.category,
+                                    ),
+                                    color: Colors.teal.shade800,
+                                  ),
+                                ),
+
+                                title: Text(expense.title),
+
+                                subtitle: Text(
+                                  '${expense.category} • '
+                                  '${_formatDate(expense.date)}',
+                                ),
+
+                                trailing: Text(
+                                  _formatPeso(expense.amount),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addExpense,
+        tooltip: 'Add Expense',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+// =====================================================
+// ADD / EDIT EXPENSE SCREEN
+// =====================================================
+
+class ExpenseFormScreen extends StatefulWidget {
+  const ExpenseFormScreen({super.key, this.expense});
+
+  /// Null when adding, set when editing.
+  final Expense? expense;
+
+  @override
+  State<ExpenseFormScreen> createState() =>
+      _ExpenseFormScreenState();
+}
+
+class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _titleController = TextEditingController();
+  final _amountController = TextEditingController();
+
+  final List<String> _categories = [
+    'Food',
+    'Transportation',
+    'Shopping',
+    'Bills',
+    'Entertainment',
+    'Others',
+  ];
+
+  String _selectedCategory = 'Food';
+  DateTime _selectedDate = DateTime.now();
+
+  bool get _isEditing => widget.expense != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final expense = widget.expense;
+    if (expense == null) return;
+
+    _titleController.text = expense.title;
+    _amountController.text = expense.amount.toStringAsFixed(2);
+    _selectedCategory = expense.category;
+    _selectedDate = expense.date;
+
+    // The dropdown crashes if its value is not in the list.
+    if (!_categories.contains(expense.category)) {
+      _categories.add(expense.category);
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDate() async {
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+
+    if (selectedDate != null && mounted) {
+      setState(() {
+        // Keep the original time so same-day ordering stays stable.
+        _selectedDate = selectedDate.copyWith(
+          hour: _selectedDate.hour,
+          minute: _selectedDate.minute,
+          second: _selectedDate.second,
+        );
+      });
+    }
+  }
+
+  void _saveExpense() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final expense = Expense(
+      id: widget.expense?.id,
+      title: _titleController.text.trim(),
+      amount: double.parse(_amountController.text.trim()),
+      category: _selectedCategory,
+      date: _selectedDate,
+    );
+
+    Navigator.pop<FormResult>(
+      context,
+      (expense: expense, delete: false),
+    );
+  }
+
+  Future<void> _confirmDelete() async {
+    final expense = widget.expense!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete expense?'),
+        content: Text('"${expense.title}" will be permanently deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    Navigator.pop<FormResult>(
+      context,
+      (expense: expense, delete: true),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Expense' : 'Add Expense'),
+        backgroundColor: Colors.teal,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            TextFormField(
+              controller: _titleController,
+              decoration: const InputDecoration(
+                labelText: 'Expense Title',
+                prefixIcon: Icon(Icons.edit),
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter an expense title';
+                }
+                return null;
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            TextFormField(
+              controller: _amountController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Amount',
+                prefixText: '₱ ',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) {
+                final amount = double.tryParse(
+                  value?.trim() ?? '',
+                );
+
+                if (amount == null ||
+                    !amount.isFinite ||
+                    amount <= 0) {
+                  return 'Enter an amount greater than zero';
+                }
+
+                return null;
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            DropdownButtonFormField<String>(
+              initialValue: _selectedCategory,
+              decoration: const InputDecoration(
+                labelText: 'Category',
+                border: OutlineInputBorder(),
+              ),
+              items: _categories.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _selectedCategory = value;
+                  });
+                }
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            ListTile(
+              title: const Text('Expense Date'),
+              subtitle: Text(
+                '${_selectedDate.day}/'
+                '${_selectedDate.month}/'
+                '${_selectedDate.year}',
+              ),
+              trailing: const Icon(Icons.calendar_today),
+              onTap: _selectDate,
+            ),
+
+            const SizedBox(height: 30),
+
+            FilledButton.icon(
+              onPressed: _saveExpense,
+              icon: const Icon(Icons.save),
+              label: Text(_isEditing ? 'Save Changes' : 'Save Expense'),
+            ),
+
+            const SizedBox(height: 12),
+
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+
+            if (_isEditing) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: _confirmDelete,
+                icon: const Icon(Icons.delete),
+                label: const Text('Delete'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
