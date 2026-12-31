@@ -14,7 +14,7 @@ Future<void> _init() async {
   if (_ready) return;
   await _plugin.initialize(
     settings: const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ic_notification'),
     ),
   );
   _ready = true;
@@ -53,6 +53,7 @@ Future<void> _schedule(TimeOfDay time) async {
         'daily_reminder',
         'Daily reminder',
         channelDescription: 'Reminds you to record expenses',
+        color: Color(0xFF00796B),
       ),
     ),
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

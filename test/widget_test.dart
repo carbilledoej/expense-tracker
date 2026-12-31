@@ -5,6 +5,7 @@ import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/home.dart';
 import 'package:expense_tracker/mascot.dart';
 import 'package:expense_tracker/motion.dart';
+import 'package:expense_tracker/welcome.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,6 +108,20 @@ void main() {
     expect(taps, ['one', 'two']);
     await tester.pumpAndSettle();
     expect(find.text('one'), findsNothing);
+  });
+
+  testWidgets('Welcome shows the slogan and opens the app', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: WelcomeScreen(next: (_) => const Text('dashboard'))),
+    );
+    expect(find.text('Expense Tracker'), findsOneWidget);
+    expect(find.text(slogan), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('dashboard'), findsOneWidget);
+    expect(find.text(slogan), findsNothing);
   });
 
   test('Home mood follows the budget, then the record of today', () {
