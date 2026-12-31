@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'backup.dart';
+import 'goals.dart';
 import 'home.dart';
 import 'quick_add.dart';
 import 'reminder.dart';
@@ -572,7 +573,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  int _tab = 0; // 0 is Home, 1 is Expenses
+  int _tab = 0; // 0 Home, 1 Expenses, 2 Goals
 
   Widget _dueCard() {
     return Card(
@@ -609,7 +610,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tab == 0 ? 'Home' : 'Expenses'),
+        title: Text(const ['Home', 'Expenses', 'Goals'][_tab]),
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
         actions: [
@@ -656,6 +657,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 )
+              : _tab == 2
+                  ? GoalsView(expenses: _expenses, formatPeso: _formatPeso)
               : _tab == 0
                   ? HomeView(
                       expenses: _expenses,
@@ -836,6 +839,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.list), label: 'Expenses'),
+          NavigationDestination(icon: Icon(Icons.flag), label: 'Goals'),
         ],
       ),
 
