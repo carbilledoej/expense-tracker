@@ -173,6 +173,28 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   List<Expense> _expenses = [];
 
+  // First day of the month being shown.
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  List<Expense> get _monthExpenses => _expenses
+      .where((e) =>
+          e.date.year == _month.year && e.date.month == _month.month)
+      .toList();
+
+  void _showMonth(DateTime date) {
+    setState(() {
+      _month = DateTime(date.year, date.month);
+    });
+  }
+
+  String get _monthLabel {
+    const names = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    return '${names[_month.month - 1]} ${_month.year}';
+  }
+
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -207,7 +229,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   double get _totalExpenses {
-    return _expenses.fold<double>(
+    return _monthExpenses.fold<double>(
       0,
       (sum, expense) => sum + expense.amount,
     );
@@ -270,6 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await _loadExpenses();
 
       if (!mounted) return;
+      _showMonth(result.expense.date);
       _showMessage('Expense saved successfully!');
     } catch (error) {
       debugPrint('Database saving error: $error');
@@ -294,6 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await _loadExpenses();
 
       if (!mounted) return;
+      if (!result.delete) _showMonth(result.expense.date);
       _showMessage(
         count == 1 ? 'Expense ${action}d successfully!' : 'Expense not found.',
       );
@@ -348,7 +372,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         style: TextStyle(fontSize: 20),
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Previous month',
+                            icon: const Icon(Icons.chevron_left),
+                            onPressed: () => _showMonth(
+                              DateTime(_month.year, _month.month - 1),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _monthLabel,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Next month',
+                            icon: const Icon(Icons.chevron_right),
+                            onPressed: () => _showMonth(
+                              DateTime(_month.year, _month.month + 1),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
 
                       Card(
                         child: Padding(
@@ -377,27 +429,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 24),
 
                       const Text(
-                        'Recent Expenses',
+                        'Expenses',
                         style: TextStyle(fontSize: 20),
                       ),
 
                       const SizedBox(height: 12),
 
-                      if (_expenses.isEmpty)
+                      if (_monthExpenses.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(
                             vertical: 30,
                           ),
                           child: Center(
                             child: Text(
-                              'No expenses yet. Tap + to add one.',
+                              'No expenses this month. Tap + to add one.',
                             ),
                           ),
                         )
                       else
                         Card(
                           child: Column(
-                            children: _expenses.map((expense) {
+                            children: _monthExpenses.map((expense) {
                               return ListTile(
                                 onTap: () => _editExpense(expense),
                                 leading: CircleAvatar(
