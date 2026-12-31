@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'safe_file.dart';
+
 const _id = 1;
 final _plugin = FlutterLocalNotificationsPlugin();
 bool _ready = false;
@@ -27,9 +29,46 @@ Future<File> get _file async =>
 Future<TimeOfDay?> _savedTime() async {
   final file = await _file;
   if (!await file.exists()) return null;
-  final parts = (await file.readAsString()).split(':');
+  return parseTime(await file.readAsString());
+}
+
+/// Reads a saved time, such as 20:0. Null when it is not a time.
+TimeOfDay? parseTime(String text) {
+  final parts = text.split(':').map(int.tryParse).toList();
   if (parts.length != 2) return null;
-  return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+  final hour = parts[0], minute = parts[1];
+  if (hour == null || hour < 0 || hour > 23) return null;
+  if (minute == null || minute < 0 || minute > 59) return null;
+  return TimeOfDay(hour: hour, minute: minute);
+}
+
+String _timeText(TimeOfDay time) => '${time.hour}:${time.minute}';
+
+/// The reminder for a backup. Null when it is off.
+Future<String?> reminderForBackup() async {
+  final time = await _savedTime();
+  return time == null ? null : _timeText(time);
+}
+
+/// Turns on the reminder of a backup, unless one was already set or turned
+/// off on this phone.
+Future<void> reminderFromBackup(String text) async {
+  final time = parseTime(text);
+  final file = await _file;
+  if (time == null || await file.exists()) return;
+  if (!await _allowed()) return;
+  await _schedule(time);
+  await writeSafely(file, _timeText(time));
+}
+
+/// Asks to show notifications, if the phone has not asked before.
+Future<bool> _allowed() async {
+  await _init();
+  final allowed = await _plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()
+      ?.requestNotificationsPermission();
+  return allowed != false;
 }
 
 Future<void> _schedule(TimeOfDay time) async {
@@ -98,7 +137,7 @@ Future<String?> chooseReminder(BuildContext context) async {
     if (action == 'off') {
       await _init();
       await _plugin.cancel(id: _id);
-      await (await _file).writeAsString('');
+      await writeSafely(await _file, '');
       return 'Reminder turned off.';
     }
     if (!context.mounted) return null;
@@ -110,15 +149,10 @@ Future<String?> chooseReminder(BuildContext context) async {
   );
   if (time == null || !context.mounted) return null;
 
-  await _init();
-  final allowed = await _plugin
-      .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()
-      ?.requestNotificationsPermission();
-  if (allowed == false) return 'Allow notifications in your phone settings.';
+  if (!await _allowed()) return 'Allow notifications in your phone settings.';
 
   await _schedule(time);
-  await (await _file).writeAsString('${time.hour}:${time.minute}');
+  await writeSafely(await _file, _timeText(time));
   if (!context.mounted) return null;
   return 'Reminder set for ${time.format(context)}.';
 }

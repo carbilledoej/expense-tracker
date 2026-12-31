@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'safe_file.dart';
+
 /// The budget of each month in which it was set or changed, such as
 /// {'2026-12': 20000}. Null means the budget was removed. A budget stays
 /// until the next change, so months without a change are not listed.
@@ -41,10 +43,11 @@ Future<BudgetHistory> loadBudgetHistory() async {
   } on FormatException catch (error) {
     // A damaged file cannot be repaired, so start again.
     debugPrint('Budget history is damaged: $error');
+    await keepDamaged(file);
     return {};
   }
 }
 
 Future<void> saveBudgetHistory(BudgetHistory history) async {
-  await (await _file).writeAsString(jsonEncode(history));
+  await writeSafely(await _file, jsonEncode(history));
 }

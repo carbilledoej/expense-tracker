@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'safe_file.dart';
+
 /// The Philippine seasons. Each one has its own colors in theme.dart and
 /// its own scene in season_scene.dart.
 enum Season {
@@ -83,6 +85,9 @@ Future<Look> loadLook() async {
   }
 }
 
+/// Whether a season or friend was ever chosen on this phone.
+Future<bool> lookSaved() async => (await _file).exists();
+
 Future<void> saveLook(Look value) async {
-  await (await _file).writeAsString(jsonEncode(value.toMap()));
+  await writeSafely(await _file, jsonEncode(value.toMap()));
 }

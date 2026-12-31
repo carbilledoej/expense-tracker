@@ -1,20 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
 
 import 'database.dart';
 import 'expense.dart';
+import 'wallet_data.dart';
 
-Future<File> get _file async =>
-    File(p.join(await getDatabasesPath(), 'wallet.json'));
-
-Future<void> _saveCheck(double cash, int lastId) async {
-  await (await _file)
-      .writeAsString(jsonEncode({'cash': cash, 'lastId': lastId}));
-}
+Future<void> _saveCheck(double cash, int lastId) => saveWallet(
+      WalletCheck(cash: cash, lastId: lastId, date: DateTime.now()),
+    );
 
 /// Compares the cash in your wallet with what the records say it should be.
 /// Returns a message to show, or null if cancelled.
@@ -22,17 +14,12 @@ Future<String?> checkWallet(
   BuildContext context,
   List<Expense> expenses,
 ) async {
-  final file = await _file;
-  final last = await file.exists()
-      ? jsonDecode(await file.readAsString()) as Map<String, dynamic>
-      : null;
+  final last = await loadWallet();
 
-  final lastId = last?['lastId'] as int? ?? 0;
+  final lastId = last?.lastId ?? 0;
   final newest = expenses.fold<int>(lastId, (m, e) => e.id! > m ? e.id! : m);
   // Everything recorded since the last check.
-  final logged = expenses
-      .where((e) => e.id! > lastId)
-      .fold<double>(0, (sum, e) => sum + e.amount);
+  final logged = last?.recordedSince(expenses) ?? 0;
 
   if (!context.mounted) return null;
   final input = await showDialog<({double cash, double added, double other})>(
@@ -46,9 +33,7 @@ Future<String?> checkWallet(
     return 'Starting cash saved. Check again in a few days.';
   }
 
-  final expected = (last['cash'] as num).toDouble() +
-      input.added -
-      (logged - input.other);
+  final expected = last.cash + input.added - (logged - input.other);
   // Rounded to centavos.
   final missing = ((expected - input.cash) * 100).round() / 100;
 

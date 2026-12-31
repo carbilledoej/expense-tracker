@@ -1,0 +1,113 @@
+import 'dart:convert';
+
+import 'budget_history.dart';
+import 'expense.dart';
+import 'goals_data.dart';
+import 'look.dart';
+import 'quick_add.dart';
+import 'recap_data.dart';
+import 'wallet_data.dart';
+
+/// Everything in a backup file. Parts that an older version did not save
+/// are empty or null.
+class BackupData {
+  const BackupData({
+    required this.expenses,
+    this.savedAt,
+    this.budget,
+    this.budgets = const {},
+    this.templates = const [],
+    this.goals,
+    this.savings = const {},
+    this.wallet,
+    this.look,
+    this.reminder,
+  });
+
+  final List<Expense> expenses;
+  final DateTime? savedAt;
+  final double? budget;
+  final BudgetHistory budgets;
+  final List<Template> templates;
+  final Goals? goals;
+  final Savings savings;
+  final WalletCheck? wallet;
+  final Look? look;
+
+  /// The time of the daily reminder, such as 20:0. Null when it is off.
+  final String? reminder;
+
+  String toText() => jsonEncode({
+        'savedAt': savedAt?.toIso8601String(),
+        'budget': budget,
+        'budgets': budgets,
+        'savings': savings,
+        'goals': goals?.toMap(),
+        'templates': templates.map((t) => t.toMap()).toList(),
+        // Without the expense IDs, which mean nothing on another phone.
+        'wallet': wallet == null
+            ? null
+            : {
+                'cash': wallet!.cash,
+                'date': wallet!.date.toIso8601String(),
+              },
+        'look': look?.toMap(),
+        'reminder': reminder,
+        'expenses': expenses.map((e) => e.toMap()).toList(),
+      });
+
+  /// Reads the whole file, or throws when any part of it is damaged.
+  factory BackupData.fromText(String text) {
+    final data = jsonDecode(text) as Map<String, dynamic>;
+    Map<String, dynamic>? part(String name) =>
+        data[name] as Map<String, dynamic>?;
+
+    final savedAt = data['savedAt'] as String?;
+    final goals = part('goals'); // since version 3.0
+    final wallet = part('wallet'); // since version 4.2, like the look
+    final look = part('look');
+
+    return BackupData(
+      savedAt: savedAt == null ? null : DateTime.parse(savedAt),
+      expenses: (data['expenses'] as List)
+          .map((row) =>
+              Expense.fromMap({...row as Map<String, dynamic>, 'id': 0}))
+          .toList(),
+      budget: (data['budget'] as num?)?.toDouble(),
+      budgets: budgetHistoryFromMap(part('budgets') ?? {}), // since 3.6
+      templates: (data['templates'] as List? ?? [])
+          .map((row) => Template.fromMap(row as Map<String, dynamic>))
+          .toList(),
+      goals: goals == null ? null : Goals.fromMap(goals),
+      savings: savingsFromMap(part('savings') ?? {}), // since version 3.8
+      wallet: wallet == null
+          ? null
+          : WalletCheck.fromMap(wallet, savedOn: DateTime.now()),
+      look: look == null ? null : Look.fromMap(look),
+      reminder: data['reminder'] as String?,
+    );
+  }
+}
+
+String _key(Expense e) =>
+    jsonEncode([e.title, e.amount, e.category, e.date.toIso8601String()]);
+
+/// The expenses of a backup that are not on this phone. Identical entries
+/// are counted, so two equal expenses stay two.
+List<Expense> missingExpenses(List<Expense> onPhone, List<Expense> inBackup) {
+  final existing = <String, int>{};
+  for (final e in onPhone) {
+    existing.update(_key(e), (n) => n + 1, ifAbsent: () => 1);
+  }
+
+  final missing = <Expense>[];
+  for (final e in inBackup) {
+    final left = existing[_key(e)] ?? 0;
+    if (left > 0) {
+      existing[_key(e)] = left - 1;
+    } else {
+      missing.add(e);
+    }
+  }
+  return missing;
+}

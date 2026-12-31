@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'budget_history.dart';
 import 'expense.dart';
+import 'safe_file.dart';
 
 const monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -206,12 +207,13 @@ Future<Savings> loadSavings() async {
   } on FormatException catch (error) {
     // A damaged file cannot be repaired, so start again.
     debugPrint('Savings file is damaged: $error');
+    await keepDamaged(file);
     return {};
   }
 }
 
 Future<void> saveSavings(Savings savings) async {
-  await (await _file('savings.json')).writeAsString(jsonEncode(savings));
+  await writeSafely(await _file('savings.json'), jsonEncode(savings));
 }
 
 /// The last month whose recap card was opened or dismissed. Empty if none.
@@ -221,5 +223,5 @@ Future<String> loadRecapSeen() async {
 }
 
 Future<void> saveRecapSeen(String month) async {
-  await (await _file('recap_seen.txt')).writeAsString(month);
+  await writeSafely(await _file('recap_seen.txt'), month);
 }

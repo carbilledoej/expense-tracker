@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'safe_file.dart';
+
 /// Everything the Goals tab saves. Kept in goals.json, not in the database.
 class Goals {
   const Goals({
@@ -50,5 +52,5 @@ Future<Goals?> loadGoals() async {
 }
 
 Future<void> saveGoals(Goals goals) async {
-  await (await _file).writeAsString(jsonEncode(goals.toMap()));
+  await writeSafely(await _file, jsonEncode(goals.toMap()));
 }

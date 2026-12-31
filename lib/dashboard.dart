@@ -26,6 +26,7 @@ import 'quick_add.dart';
 import 'recap.dart';
 import 'recap_data.dart';
 import 'reminder.dart';
+import 'safe_file.dart';
 import 'theme.dart';
 import 'tour.dart';
 import 'walkthrough.dart';
@@ -142,7 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final month = Template.monthKey(DateTime.now());
     if (mounted) setState(() => _answeredMonth = month);
     try {
-      await (await _answeredFile).writeAsString(month);
+      await writeSafely(await _answeredFile, month);
     } catch (error) {
       debugPrint('Budget question saving error: $error');
     }
@@ -291,7 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final file = await _budgetFile;
       // An empty value removes the budget.
-      await file.writeAsString(text);
+      await writeSafely(file, text);
       if (!mounted) return;
       setState(() => _budget = double.tryParse(text));
       refreshHomeWidget();
@@ -342,7 +343,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? await saveBackup(_expenses, _budget, _budgets)
           : await exportCsv(_expenses);
 
-      if (saved && mounted) _showMessage('File saved.');
+      if (saved && mounted) {
+        _showMessage(
+          action == 'backup'
+              ? 'Backup saved: ${_expenses.length} expense(s).'
+              : 'File saved.',
+        );
+      }
     } catch (error) {
       debugPrint('Backup error: $error');
       if (mounted) _showMessage('That did not work. Check the file.');
@@ -458,7 +465,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _setMonthCount(int value) async {
     setState(() => _monthCount = value);
     try {
-      await (await _monthCountFile).writeAsString('$value');
+      await writeSafely(await _monthCountFile, '$value');
     } catch (error) {
       debugPrint('Setting saving error: $error');
     }
