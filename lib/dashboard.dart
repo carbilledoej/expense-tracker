@@ -14,6 +14,7 @@ import 'expense_form.dart';
 import 'expense_search.dart';
 import 'goals.dart';
 import 'goals_data.dart';
+import 'help.dart';
 import 'home.dart';
 import 'home_widget.dart';
 import 'look_screen.dart';
@@ -218,6 +219,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MaterialPageRoute(builder: (_) => const LookScreen()),
       );
 
+  Future<void> _openHelp() => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const HelpScreen()),
+      );
+
   Widget _budgetPrompt() {
     final now = DateTime.now();
     final last = DateTime(now.year, now.month - 1);
@@ -264,6 +270,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _onMenu(String action) async {
+    if (action == 'help') return _openHelp();
     if (action == 'reminder' || action == 'wallet') return _runTool(action);
 
     try {
@@ -822,21 +829,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.palette),
               onPressed: _openLook,
             ),
-            IconButton(
-              tooltip: 'Search expenses',
-              icon: const Icon(Icons.search),
-              onPressed: _isLoading ? null : _search,
-            ),
+            // Search belongs to Expenses. The other tabs show Help here.
+            if (_tab == 1)
+              IconButton(
+                tooltip: 'Search expenses',
+                icon: const Icon(Icons.search),
+                onPressed: _isLoading ? null : _search,
+              )
+            else
+              IconButton(
+                tooltip: 'Help',
+                icon: const Icon(Icons.help),
+                onPressed: _openHelp,
+              ),
             PopupMenuButton<String>(
               tooltip: 'Wallet check, reminder, backup and more',
               enabled: !_isLoading && _errorMessage == null,
               onSelected: _onMenu,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'wallet', child: Text('Wallet check')),
-                PopupMenuItem(value: 'reminder', child: Text('Daily reminder')),
-                PopupMenuItem(value: 'backup', child: Text('Back up')),
-                PopupMenuItem(value: 'restore', child: Text('Restore')),
-                PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'wallet',
+                  child: Text('Wallet check'),
+                ),
+                const PopupMenuItem(
+                  value: 'reminder',
+                  child: Text('Daily reminder'),
+                ),
+                const PopupMenuItem(value: 'backup', child: Text('Back up')),
+                const PopupMenuItem(value: 'restore', child: Text('Restore')),
+                const PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+                if (_tab == 1)
+                  const PopupMenuItem(value: 'help', child: Text('Help')),
               ],
             ),
           ],
