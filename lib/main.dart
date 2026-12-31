@@ -5,6 +5,16 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'backup.dart';
+import 'quick_add.dart';
+
+const expenseCategories = [
+  'Food',
+  'Transportation',
+  'Shopping',
+  'Bills',
+  'Entertainment',
+  'Others',
+];
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,7 +111,7 @@ class ExpenseDatabase {
 
     _database = await openDatabase(
       fullPath,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE expenses (
@@ -112,10 +122,27 @@ class ExpenseDatabase {
             date TEXT NOT NULL
           )
         ''');
+        await _createTemplates(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _createTemplates(db);
       },
     );
 
     return _database!;
+  }
+
+  Future<void> _createTemplates(Database db) {
+    return db.execute('''
+      CREATE TABLE IF NOT EXISTS templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        due_day INTEGER,
+        last_paid TEXT NOT NULL DEFAULT ''
+      )
+    ''');
   }
 
   Future<int> insertExpense(Expense expense) async {
@@ -241,6 +268,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _onMenu(String action) async {
+    if (action == 'budget') return _setBudget();
+
     try {
       if (action == 'restore') {
         final result = await restoreBackup();
@@ -251,6 +280,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           await _saveBudget(result.budget.toString());
         }
         await _loadExpenses();
+        await _loadDue();
         if (mounted) _showMessage('Restored ${result.added} expense(s).');
         return;
       }
@@ -320,6 +350,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _loadExpenses();
     _loadBudget();
+    _loadDue();
+  }
+
+  List<Template> _due = [];
+
+  Future<void> _loadDue() async {
+    try {
+      final now = DateTime.now();
+      final due = (await getTemplates()).where((t) => t.isDue(now)).toList();
+      if (mounted) setState(() => _due = due);
+    } catch (error) {
+      debugPrint('Bill loading error: $error');
+    }
+  }
+
+  Future<void> _useTemplate(Template t) async {
+    final saved = await _addExpense(
+      Expense(
+        title: t.title,
+        amount: t.amount,
+        category: t.category,
+        date: DateTime.now(),
+      ),
+    );
+
+    if (saved && t.dueDay != null) await _skipBill(t);
+  }
+
+  Future<void> _skipBill(Template t) async {
+    try {
+      await markPaid(t);
+      await _loadDue();
+    } catch (error) {
+      debugPrint('Bill update error: $error');
+      if (mounted) _showMessage('Failed to update the bill.');
+    }
+  }
+
+  Future<void> _quickAdd() async {
+    final picked = await Navigator.push<Template>(
+      context,
+      MaterialPageRoute(builder: (_) => const QuickAddScreen()),
+    );
+
+    if (!mounted) return;
+    await _loadDue();
+    if (picked != null && mounted) await _useTemplate(picked);
   }
 
   Future<void> _loadExpenses() async {
@@ -400,23 +477,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _addExpense() async {
-    final result = await _openForm();
+  Future<bool> _addExpense([Expense? prefill]) async {
+    final result = await _openForm(prefill);
 
-    if (result == null || !mounted) return;
+    if (result == null || !mounted) return false;
 
     try {
       await ExpenseDatabase.instance.insertExpense(result.expense);
       await _loadExpenses();
 
-      if (!mounted) return;
+      if (!mounted) return true;
       _showMonth(result.expense.date);
       _showMessage('Expense saved successfully!');
+      return true;
     } catch (error) {
       debugPrint('Database saving error: $error');
 
-      if (!mounted) return;
+      if (!mounted) return false;
       _showMessage('Failed to save expense.');
+      return false;
     }
   }
 
@@ -464,6 +543,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             enabled: !_isLoading && _errorMessage == null,
             onSelected: _onMenu,
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'budget', child: Text('Budget')),
               PopupMenuItem(value: 'backup', child: Text('Back up')),
               PopupMenuItem(value: 'restore', child: Text('Restore')),
               PopupMenuItem(value: 'csv', child: Text('Export CSV')),
@@ -583,19 +663,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         spacing: 8,
                         children: [
                           FilledButton.tonalIcon(
+                            onPressed: _quickAdd,
+                            icon: const Icon(Icons.bolt),
+                            label: const Text('Quick Add'),
+                          ),
+                          FilledButton.tonalIcon(
                             onPressed: _showCategories,
                             icon: const Icon(Icons.pie_chart),
                             label: const Text('Categories'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: _setBudget,
-                            icon: const Icon(Icons.savings),
-                            label: const Text('Budget'),
                           ),
                         ],
                       ),
 
                       const SizedBox(height: 24),
+
+                      if (_due.isNotEmpty) ...[
+                        Card(
+                          child: Column(
+                            children: _due.map((bill) {
+                              return ListTile(
+                                title: Text('${bill.title} is due'),
+                                subtitle: Text(_formatPeso(bill.amount)),
+                                onTap: () => _useTemplate(bill),
+                                leading: const Icon(
+                                  Icons.event_repeat,
+                                  color: Colors.teal,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () => _skipBill(bill),
+                                      child: const Text('Skip'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => _useTemplate(bill),
+                                      child: const Text('Pay'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
 
                       const Text(
                         'Expenses',
@@ -683,19 +795,12 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
 
-  final List<String> _categories = [
-    'Food',
-    'Transportation',
-    'Shopping',
-    'Bills',
-    'Entertainment',
-    'Others',
-  ];
+  final List<String> _categories = [...expenseCategories];
 
   String _selectedCategory = 'Food';
   DateTime _selectedDate = DateTime.now();
 
-  bool get _isEditing => widget.expense != null;
+  bool get _isEditing => widget.expense?.id != null;
 
   @override
   void initState() {

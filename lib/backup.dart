@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 
 import 'main.dart';
+import 'quick_add.dart';
 
 String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
@@ -16,9 +17,11 @@ Future<bool> _save(String name, String text) async {
 }
 
 /// Saves every expense and the budget to a file that can be restored.
-Future<bool> saveBackup(List<Expense> expenses, double? budget) {
+Future<bool> saveBackup(List<Expense> expenses, double? budget) async {
+  final templates = await getTemplates();
   final data = {
     'budget': budget,
+    'templates': templates.map((t) => t.toMap()).toList(),
     'expenses': expenses.map((e) => e.toMap()).toList(),
   };
   return _save('expense_backup_${_today()}.json', jsonEncode(data));
@@ -61,6 +64,10 @@ Future<({int added, double? budget})?> restoreBackup() async {
       .map((row) => Expense.fromMap({...row as Map<String, dynamic>, 'id': 0}))
       .toList();
 
+  final templates = (data['templates'] as List? ?? [])
+      .map((row) => Template.fromMap(row as Map<String, dynamic>))
+      .toList();
+
   // Count what we already have, so identical entries are not doubled.
   final existing = <String, int>{};
   for (final e in await ExpenseDatabase.instance.getExpenses()) {
@@ -81,6 +88,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
       added++;
     }
   });
+
+  final saved = (await getTemplates()).map((t) => t.title).toSet();
+  for (final t in templates) {
+    if (!saved.contains(t.title)) await saveTemplate(t);
+  }
 
   return (added: added, budget: (data['budget'] as num?)?.toDouble());
 }
