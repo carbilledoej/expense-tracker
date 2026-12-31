@@ -1,0 +1,43 @@
+const expenseCategories = [
+  'Food',
+  'Transportation',
+  'Shopping',
+  'Bills',
+  'Entertainment',
+  'Others',
+];
+
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+  final String category;
+  final DateTime date;
+
+  const Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  Map<String, Object?> toMap() {
+    return {
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'date': date.toIso8601String(),
+    };
+  }
+
+  factory Expense.fromMap(Map<String, Object?> map) {
+    return Expense(
+      id: map['id'] as int,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      date: DateTime.parse(map['date'] as String),
+    );
+  }
+}

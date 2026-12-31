@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'main.dart';
+import 'database.dart';
+import 'expense.dart';
+import 'goals_data.dart';
 import 'quick_add.dart';
 
 String _today() => DateTime.now().toIso8601String().substring(0, 10);
@@ -16,11 +19,24 @@ Future<bool> _save(String name, String text) async {
   return result != null; // null means the user cancelled
 }
 
-/// Saves every expense and the budget to a file that can be restored.
+/// The saved goals, or null if there are none or the file is damaged.
+/// Damaged goals must not stop the expenses from being backed up.
+Future<Goals?> _currentGoals() async {
+  try {
+    return await loadGoals();
+  } catch (error) {
+    debugPrint('Goals loading error: $error');
+    return null;
+  }
+}
+
+/// Saves the expenses, budget, favorites, bills and goals to a file that can be restored.
 Future<bool> saveBackup(List<Expense> expenses, double? budget) async {
   final templates = await getTemplates();
+  final goals = await _currentGoals();
   final data = {
     'budget': budget,
+    'goals': goals?.toMap(),
     'templates': templates.map((t) => t.toMap()).toList(),
     'expenses': expenses.map((e) => e.toMap()).toList(),
   };
@@ -68,6 +84,10 @@ Future<({int added, double? budget})?> restoreBackup() async {
       .map((row) => Template.fromMap(row as Map<String, dynamic>))
       .toList();
 
+  // Backups made before version 3.0 have no goals.
+  final goalsMap = data['goals'] as Map<String, dynamic>?;
+  final goals = goalsMap == null ? null : Goals.fromMap(goalsMap);
+
   // Count what we already have, so identical entries are not doubled.
   final existing = <String, int>{};
   for (final e in await ExpenseDatabase.instance.getExpenses()) {
@@ -92,6 +112,11 @@ Future<({int added, double? budget})?> restoreBackup() async {
   final saved = (await getTemplates()).map((t) => t.title).toSet();
   for (final t in templates) {
     if (!saved.contains(t.title)) await saveTemplate(t);
+  }
+
+  if (goals != null) {
+    final current = await _currentGoals();
+    await saveGoals(current == null ? goals : current.mergedWith(goals));
   }
 
   return (added: added, budget: (data['budget'] as num?)?.toDouble());

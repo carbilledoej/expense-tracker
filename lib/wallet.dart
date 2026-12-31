@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import 'main.dart';
+import 'database.dart';
+import 'expense.dart';
 
 Future<File> get _file async =>
     File(p.join(await getDatabasesPath(), 'wallet.json'));

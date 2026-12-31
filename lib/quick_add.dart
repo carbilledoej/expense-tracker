@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'main.dart';
+import 'database.dart';
+import 'expense.dart';
 
 /// A saved expense: a favorite, or a monthly bill with a due day.
 class Template {

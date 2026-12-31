@@ -1,11 +1,7 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
 
-import 'main.dart';
+import 'expense.dart';
+import 'goals_data.dart';
 
 String _day(DateTime d) => d.toIso8601String().substring(0, 10);
 
@@ -50,20 +46,13 @@ class _GoalsViewState extends State<GoalsView> {
     _load();
   }
 
-  Future<File> get _file async =>
-      File(p.join(await getDatabasesPath(), 'goals.json'));
-
   Future<void> _load() async {
     try {
-      final file = await _file;
-      if (await file.exists()) {
-        final data =
-            jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-        _noSpend = (data['noSpend'] as List).cast<String>().toSet();
-        _limits = (data['limits'] as Map<String, dynamic>)
-            .map((k, v) => MapEntry(k, (v as num).toDouble()));
-        _target = data['target'] as int;
-      }
+      final goals = await loadGoals() ?? const Goals();
+      // Copies, because the defaults cannot be changed.
+      _noSpend = {...goals.noSpend};
+      _limits = {...goals.limits};
+      _target = goals.target;
       if (mounted) setState(() => _loaded = true);
     } catch (error) {
       // Stay unloaded, so a damaged file is not overwritten.
@@ -74,11 +63,9 @@ class _GoalsViewState extends State<GoalsView> {
   Future<void> _change(VoidCallback update) async {
     setState(update);
     try {
-      await (await _file).writeAsString(jsonEncode({
-        'noSpend': _noSpend.toList(),
-        'limits': _limits,
-        'target': _target,
-      }));
+      await saveGoals(
+        Goals(noSpend: _noSpend, limits: _limits, target: _target),
+      );
     } catch (error) {
       debugPrint('Goals saving error: $error');
       if (!mounted) return;
@@ -191,7 +178,7 @@ class _GoalsViewState extends State<GoalsView> {
               return Card(
                 child: ListTile(
                   onTap: () => _setLimit(limit),
-                  title: Text(over ?'${limit.key}: over limit' : limit.key),
+                  title: Text(over ? '${limit.key}: over limit' : limit.key),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

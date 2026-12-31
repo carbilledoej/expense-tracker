@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'main.dart';
+import 'expense.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
