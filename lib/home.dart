@@ -21,6 +21,7 @@ class HomeView extends StatelessWidget {
     this.dueBills,
     this.budgetPrompt,
     this.recapCard,
+    this.guideCard,
     this.onBudget,
     this.onMascot,
     required this.monthCount,
@@ -47,6 +48,9 @@ class HomeView extends StatelessWidget {
   final VoidCallback onQuickAdd;
   final Widget? dueBills;
   final Widget? budgetPrompt;
+
+  /// Offers the walkthrough once.
+  final Widget? guideCard;
 
   /// Opens the recap of the month that ended.
   final Widget? recapCard;
@@ -159,6 +163,10 @@ class HomeView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (guideCard != null) ...[
+                guideCard!,
+                const SizedBox(height: 12),
+              ],
               if (recapCard != null) ...[
                 recapCard!,
                 const SizedBox(height: 12),

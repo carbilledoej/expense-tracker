@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'mascot.dart';
 import 'season_scene.dart';
 import 'theme.dart';
+import 'walkthrough.dart';
 import 'widgets.dart';
 
 /// One thing to explain. Without icons it is a "Paano ba...?" answer.
@@ -244,6 +245,17 @@ class HelpScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const WalkthroughScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Ulitin ang walkthrough'),
+                  ),
                   for (final (title, tips) in _sections) ...[
                     SectionTitle(title),
                     for (final tip in tips) _row(context, tip),

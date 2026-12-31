@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'dashboard.dart';
 import 'look.dart';
 import 'theme.dart';
+import 'walkthrough.dart';
 import 'welcome.dart';
 
 Future<void> main() async {
@@ -49,7 +50,11 @@ class _ExpenseTrackerAppState extends State<ExpenseTrackerApp> {
           theme: buildTheme(season, Brightness.light),
           darkTheme: buildTheme(season, Brightness.dark),
           home: widget.showWelcome
-              ? WelcomeScreen(next: (_) => const DashboardScreen())
+              ? WelcomeScreen(
+                  next: (_) => WalkthroughScreen(
+                    next: (_) => const DashboardScreen(),
+                  ),
+                )
               : const DashboardScreen(),
         );
       },

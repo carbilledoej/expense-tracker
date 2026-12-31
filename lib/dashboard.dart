@@ -14,6 +14,7 @@ import 'expense_form.dart';
 import 'expense_search.dart';
 import 'goals.dart';
 import 'goals_data.dart';
+import 'guide_data.dart';
 import 'help.dart';
 import 'home.dart';
 import 'home_widget.dart';
@@ -26,6 +27,7 @@ import 'recap.dart';
 import 'recap_data.dart';
 import 'reminder.dart';
 import 'theme.dart';
+import 'walkthrough.dart';
 import 'wallet.dart';
 import 'widgets.dart';
 
@@ -224,6 +226,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MaterialPageRoute(builder: (_) => const HelpScreen()),
       );
 
+  // Null until it is loaded. False shows the guide card on Home.
+  bool? _guideSeen;
+
+  Future<void> _loadGuide() async {
+    final seen = await guideSeen();
+    if (mounted) setState(() => _guideSeen = seen);
+  }
+
+  /// Hides the guide card for good.
+  Future<void> _dismissGuide() async {
+    setState(() => _guideSeen = true);
+    await markGuideSeen();
+  }
+
+  Future<void> _showGuide() async {
+    await _dismissGuide();
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const WalkthroughScreen()),
+    );
+  }
+
   Widget _budgetPrompt() {
     final now = DateTime.now();
     final last = DateTime(now.year, now.month - 1);
@@ -360,6 +385,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadMonthCount();
     _loadNoSpend();
     _loadSeen();
+    _loadGuide();
     restoreReminder();
     listenToHomeWidget(() {
       // A form that is already open may hold unsaved text.
@@ -773,15 +799,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTemplate: _useTemplate,
       noSpend: _noSpend,
       dueBills: _due.isEmpty ? null : _dueCard(),
-      recapCard: _showRecapCard
+      // One card at a time: the guide, then the recap, then the budget.
+      guideCard: _guideSeen == false
+          ? GuideCard(onShow: _showGuide, onDismiss: _dismissGuide)
+          : null,
+      recapCard: _guideSeen == true && _showRecapCard
           ? RecapCard(
               month: _lastMonth,
               onOpen: () => _openRecap(_lastMonth),
               onDismiss: _dismissRecap,
             )
           : null,
-      // One card at a time: the budget question waits for the recap.
-      budgetPrompt: _recapSeen != null && !_showRecapCard && _askBudget
+      budgetPrompt: _guideSeen == true &&
+              _recapSeen != null &&
+              !_showRecapCard &&
+              _askBudget
           ? _budgetPrompt()
           : null,
       onBudget: _setBudget,
