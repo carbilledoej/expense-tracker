@@ -38,6 +38,8 @@ final _sections = <(String, List<_Tip>)>[
           'I-compare ang cash mo sa na-record mo.'),
       _tip(Icons.notifications, 'Daily reminder',
           'Switch: on o off. I-tap ang row para palitan ang oras.'),
+      _tip(Icons.receipt_long, 'Bill reminders',
+          'Paalala bago ang due date. Ikaw ang pipili ng araw at oras.'),
       _tip(Icons.save, 'Back up',
           'Mag-save ng copy ng records mo. Makikita kung kailan ang huli.'),
       _tip(Icons.restore, 'Restore',

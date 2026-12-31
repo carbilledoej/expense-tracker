@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'backup_data.dart';
+import 'bill_reminder.dart';
 import 'budget_history.dart';
 import 'database.dart';
 import 'expense.dart';
@@ -60,6 +61,7 @@ Future<bool> saveBackup(
     wallet: await _optional('Wallet', loadWallet),
     look: look.value,
     reminder: await _optional('Reminder', reminderForBackup),
+    billReminder: await _optional('Bill reminder', loadBillReminder),
   );
 
   final saved = await _save('expense_backup_${_today()}.json', data.toText());
@@ -171,6 +173,11 @@ Future<({int added, double? budget})> applyBackup(BackupData data) async {
   await _optional<void>('Reminder', () async {
     final time = data.reminder;
     if (time != null) await reminderFromBackup(time);
+  });
+
+  await _optional<void>('Bill reminder', () async {
+    final bills = data.billReminder;
+    if (bills != null) await billReminderFromBackup(bills);
   });
 
   return (added: missing.length, budget: data.budget);

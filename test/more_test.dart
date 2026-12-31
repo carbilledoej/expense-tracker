@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expense_tracker/backup_data.dart';
+import 'package:expense_tracker/bill_reminder.dart';
 import 'package:expense_tracker/expense.dart';
 import 'package:expense_tracker/friend_page.dart';
 import 'package:expense_tracker/more.dart';
@@ -39,7 +40,12 @@ Widget more({List<Expense>? expenses, required MoreStatus status}) =>
       ),
     );
 
-const nothing = (lastCheck: null, reminder: null, lastBackup: null);
+const nothing = (
+  lastCheck: null,
+  reminder: null,
+  bills: null,
+  lastBackup: null,
+);
 
 /// Opens [screen] and gives what it returns to [onClosed].
 Widget opener(Widget screen, void Function(Object?) onClosed) => MaterialApp(
@@ -84,6 +90,7 @@ void main() {
         status: (
           lastCheck: now,
           reminder: const TimeOfDay(hour: 20, minute: 0),
+          bills: const BillReminder(on: true),
           lastBackup: now,
         ),
       ),
@@ -92,7 +99,10 @@ void main() {
 
     expect(find.text('Last check: ${shortDate(now, now)}'), findsOneWidget);
     expect(find.text('8:00 PM, tap to change'), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(find.text('2 days before, 8:00 AM'), findsOneWidget);
+    for (final s in tester.widgetList<Switch>(find.byType(Switch))) {
+      expect(s.value, isTrue);
+    }
     expect(find.text('Last backup: today'), findsOneWidget);
     expect(find.text('AlkanSaya $appVersion'), findsOneWidget);
   });
@@ -110,7 +120,8 @@ void main() {
         )
         .enabled;
     expect(find.text('No backup yet'), findsOneWidget);
-    expect(find.text('Off'), findsOneWidget);
+    // The daily reminder and the bill reminders.
+    expect(find.text('Off'), findsNWidgets(2));
     // An empty backup must not be saved by mistake.
     expect(enabled('Back up'), isFalse);
     expect(enabled('Wallet check'), isFalse);

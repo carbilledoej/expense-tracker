@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'backup.dart';
+import 'bill_reminder.dart';
 import 'budget_dialog.dart';
 import 'budget_history.dart';
 import 'database.dart';
@@ -465,6 +466,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _due = all.where((t) => t.isDue(now)).toList();
         _templates = all;
       });
+      // Bills may have been paid, added or changed.
+      syncBillReminders(all);
     } catch (error) {
       debugPrint('Bill loading error: $error');
     }

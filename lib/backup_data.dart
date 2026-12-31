@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'bill_reminder.dart';
 import 'budget_history.dart';
 import 'expense.dart';
 import 'goals_data.dart';
@@ -22,6 +23,7 @@ class BackupData {
     this.wallet,
     this.look,
     this.reminder,
+    this.billReminder,
   });
 
   final List<Expense> expenses;
@@ -36,6 +38,7 @@ class BackupData {
 
   /// The time of the daily reminder, such as 20:0. Null when it is off.
   final String? reminder;
+  final BillReminder? billReminder;
 
   String toText() => jsonEncode({
         'savedAt': savedAt?.toIso8601String(),
@@ -53,6 +56,7 @@ class BackupData {
               },
         'look': look?.toMap(),
         'reminder': reminder,
+        'billReminder': billReminder?.toMap(),
         'expenses': expenses.map((e) => e.toMap()).toList(),
       });
 
@@ -66,6 +70,7 @@ class BackupData {
     final goals = part('goals'); // since version 3.0
     final wallet = part('wallet'); // since version 4.2, like the look
     final look = part('look');
+    final bills = part('billReminder');
 
     return BackupData(
       savedAt: savedAt == null ? null : DateTime.parse(savedAt),
@@ -85,6 +90,7 @@ class BackupData {
           : WalletCheck.fromMap(wallet, savedOn: DateTime.now()),
       look: look == null ? null : Look.fromMap(look),
       reminder: data['reminder'] as String?,
+      billReminder: bills == null ? null : BillReminder.fromMap(bills),
     );
   }
 }

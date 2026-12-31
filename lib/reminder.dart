@@ -12,12 +12,15 @@ import 'safe_file.dart';
 const defaultReminder = TimeOfDay(hour: 20, minute: 0);
 
 const _id = 1;
-final _plugin = FlutterLocalNotificationsPlugin();
+
+// Also used by bill_reminder.dart.
+final notifications = FlutterLocalNotificationsPlugin();
 bool _ready = false;
 
-Future<void> _init() async {
+/// Call before using [notifications].
+Future<void> startNotifications() async {
   if (_ready) return;
-  await _plugin.initialize(
+  await notifications.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_notification'),
     ),
@@ -45,12 +48,13 @@ TimeOfDay? parseTime(String text) {
   return TimeOfDay(hour: hour, minute: minute);
 }
 
-String _timeText(TimeOfDay time) => '${time.hour}:${time.minute}';
+/// The text that [parseTime] reads.
+String timeText(TimeOfDay time) => '${time.hour}:${time.minute}';
 
 /// The reminder for a backup. Null when it is off.
 Future<String?> reminderForBackup() async {
   final time = await savedReminder();
-  return time == null ? null : _timeText(time);
+  return time == null ? null : timeText(time);
 }
 
 /// Turns on the reminder of a backup, unless one was already set or turned
@@ -63,9 +67,9 @@ Future<void> reminderFromBackup(String text) async {
 }
 
 /// Asks to show notifications, if the phone has not asked before.
-Future<bool> _allowed() async {
-  await _init();
-  final allowed = await _plugin
+Future<bool> notificationsAllowed() async {
+  await startNotifications();
+  final allowed = await notifications
       .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>()
       ?.requestNotificationsPermission();
@@ -73,7 +77,7 @@ Future<bool> _allowed() async {
 }
 
 Future<void> _schedule(TimeOfDay time) async {
-  await _init();
+  await startNotifications();
   final now = DateTime.now();
   var next = DateTime(now.year, now.month, now.day, time.hour, time.minute);
   if (!next.isAfter(now)) {
@@ -83,7 +87,7 @@ Future<void> _schedule(TimeOfDay time) async {
 
   // Scheduled as a moment in UTC and repeated daily. The app reschedules
   // on every start, which corrects it after a time zone change.
-  await _plugin.zonedSchedule(
+  await notifications.zonedSchedule(
     id: _id,
     title: 'Any expenses today?',
     body: 'Take a moment to record them.',
@@ -113,14 +117,14 @@ Future<void> restoreReminder() async {
 
 /// Turns the reminder on. False when notifications are not allowed.
 Future<bool> setReminder(TimeOfDay time) async {
-  if (!await _allowed()) return false;
+  if (!await notificationsAllowed()) return false;
   await _schedule(time);
-  await writeSafely(await _file, _timeText(time));
+  await writeSafely(await _file, timeText(time));
   return true;
 }
 
 Future<void> turnOffReminder() async {
-  await _init();
-  await _plugin.cancel(id: _id);
+  await startNotifications();
+  await notifications.cancel(id: _id);
   await writeSafely(await _file, '');
 }

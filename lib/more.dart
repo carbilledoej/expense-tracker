@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'backup.dart';
+import 'bill_reminder.dart';
+import 'bill_reminder_screen.dart';
 import 'expense.dart';
 import 'friend_page.dart';
 import 'help.dart';
 import 'mascot.dart';
+import 'quick_add.dart';
 import 'records_screens.dart';
 import 'reminder.dart';
 import 'theme.dart';
@@ -19,6 +22,7 @@ const appVersion = '4.2.0';
 typedef MoreStatus = ({
   DateTime? lastCheck,
   TimeOfDay? reminder,
+  BillReminder? bills,
   DateTime? lastBackup,
 });
 
@@ -36,6 +40,7 @@ Future<MoreStatus> loadMoreStatus() async {
   return (
     lastCheck: (await read(loadWallet))?.date,
     reminder: await read(savedReminder),
+    bills: await read(loadBillReminder),
     lastBackup: await read(lastBackupDate),
   );
 }
@@ -133,9 +138,7 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<String?> _setReminder(TimeOfDay time) async {
-    if (!await setReminder(time)) {
-      return 'Allow notifications in your phone settings.';
-    }
+    if (!await setReminder(time)) return _notAllowed;
     return mounted ? 'Reminder set for ${time.format(context)}.' : null;
   }
 
@@ -151,6 +154,29 @@ class _MoreScreenState extends State<MoreScreen> {
     if (on) return _setReminder(defaultReminder);
     await turnOffReminder();
     return 'Reminder turned off.';
+  }
+
+  static const _notAllowed = 'Allow notifications in your phone settings.';
+
+  Future<String?> _switchBills(bool on) async {
+    final value = (_status?.bills ?? const BillReminder()).turned(on: on);
+    if (!await setBillReminder(value)) return _notAllowed;
+    return on ? 'Bill reminders are on.' : 'Bill reminders turned off.';
+  }
+
+  Future<String?> _changeBills() async {
+    final templates = await getTemplates();
+    if (!mounted) return null;
+    final value = await _open<BillReminder>(
+      BillReminderScreen(
+        current: _status?.bills ?? const BillReminder(),
+        templates: templates,
+      ),
+    );
+    if (value == null) return null;
+    return await setBillReminder(value)
+        ? 'Bill reminders are on.'
+        : _notAllowed;
   }
 
   Future<String?> _backUp() async {
@@ -184,6 +210,32 @@ class _MoreScreenState extends State<MoreScreen> {
     // Help returns true for "Show me around", which starts on the tabs.
     final tour = await _open<bool>(const HelpScreen());
     if (tour == true && mounted) Navigator.pop(context, true);
+  }
+
+  static String _billText(BuildContext context, BillReminder? bills) {
+    if (bills == null || !bills.on) return 'Off';
+    final days = switch (bills.daysBefore) {
+      0 => 'On the due day',
+      1 => '1 day before',
+      final n => '$n days before',
+    };
+    return '$days, ${bills.time.format(context)}';
+  }
+
+  /// The switch at the end of a reminder row.
+  Widget _switch(
+    String label,
+    bool value,
+    Future<String?> Function(bool) onChanged,
+  ) {
+    return Semantics(
+      label: label,
+      child: Switch(
+        value: value,
+        onChanged:
+            _status == null ? null : (on) => _run(() => onChanged(on)),
+      ),
+    );
   }
 
   Widget _row(
@@ -263,14 +315,21 @@ class _MoreScreenState extends State<MoreScreen> {
                 : '${reminder.format(context)}, tap to change',
           ),
           status == null ? null : () => _run(_changeTime),
-          trailing: Semantics(
-            label: 'Daily reminder',
-            child: Switch(
-              value: reminder != null,
-              onChanged: status == null
-                  ? null
-                  : (on) => _run(() => _switchReminder(on)),
-            ),
+          trailing: _switch(
+            'Daily reminder',
+            reminder != null,
+            _switchReminder,
+          ),
+        ),
+        _row(
+          Icons.receipt_long,
+          'Bill reminders',
+          tell(_billText(context, status?.bills)),
+          status == null ? null : () => _run(_changeBills),
+          trailing: _switch(
+            'Bill reminders',
+            status?.bills?.on ?? false,
+            _switchBills,
           ),
         ),
         const SectionTitle('Records mo'),

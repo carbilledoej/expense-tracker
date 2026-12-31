@@ -35,7 +35,7 @@ class BackupDoneScreen extends StatelessWidget {
               'Favorites and monthly bills',
               'Budget, goals and savings',
               'Last wallet check',
-              'Season, friend and reminder',
+              'Season, friend and reminders',
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),

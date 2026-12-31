@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:expense_tracker/backup_data.dart';
+import 'package:expense_tracker/bill_reminder.dart';
 import 'package:expense_tracker/expense.dart';
 import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/look.dart';
@@ -53,6 +54,7 @@ void main() {
         ),
         look: const Look(season: Season.amihan, friend: Friend.sirena),
         reminder: '20:0',
+        billReminder: const BillReminder(on: true, daysBefore: 3),
       ).toText(),
     );
 
@@ -76,6 +78,9 @@ void main() {
     expect(data.look!.season, Season.amihan);
     expect(data.look!.friend, Friend.sirena);
     expect(data.reminder, '20:0');
+    expect(data.billReminder!.on, isTrue);
+    expect(data.billReminder!.daysBefore, 3);
+    expect(data.billReminder!.time, const TimeOfDay(hour: 8, minute: 0));
   });
 
   test('Backups of older versions can still be read', () {
@@ -93,6 +98,7 @@ void main() {
     expect(old.wallet, isNull);
     expect(old.look, isNull);
     expect(old.reminder, isNull);
+    expect(old.billReminder, isNull);
   });
 
   test('A damaged backup is refused as a whole', () {
