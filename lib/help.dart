@@ -35,7 +35,7 @@ final _sections = <(String, List<_Tip>)>[
     'Sa loob ng More',
     [
       _tip(Icons.account_balance_wallet, 'Wallet check',
-          'I-compare ang cash mo sa na-record mo.'),
+          'Hanapin ang gastos na nakalimutan mong i-record.'),
       _tip(Icons.notifications, 'Daily reminder',
           'Switch: on o off. I-tap ang row para palitan ang oras.'),
       _tip(Icons.receipt_long, 'Bill reminders',
@@ -148,6 +148,12 @@ final _sections = <(String, List<_Tip>)>[
         icons: [],
         title: 'Mag-set ng budget?',
         text: 'I-tap ang piggy bank, i-type ang amount, tapos Save.',
+      ),
+      (
+        icons: [],
+        title: 'Gamitin ang Wallet check?',
+        text: 'I-tap ang three dots, Wallet check, tapos "Paano ito?" para sa '
+            'maikling demo.',
       ),
       (
         icons: [],

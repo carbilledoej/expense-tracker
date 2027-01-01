@@ -13,6 +13,7 @@ import 'reminder.dart';
 import 'theme.dart';
 import 'wallet.dart';
 import 'wallet_data.dart';
+import 'wallet_demo.dart';
 import 'widgets.dart';
 
 /// The same as in pubspec.yaml. A test compares them.
@@ -126,6 +127,11 @@ class _MoreScreenState extends State<MoreScreen> {
     final last = await loadWallet();
     final expenses = widget.expenses();
     if (!mounted || expenses == null) return null;
+    if (last == null) {
+      // Before the first check, explain what it is for.
+      final go = await _open<bool>(const WalletDemo());
+      if (go != true || !mounted) return null;
+    }
     final message = await _open<String>(
       WalletScreen(
         last: last,
@@ -300,7 +306,7 @@ class _MoreScreenState extends State<MoreScreen> {
           'Wallet check',
           tell(
             check == null
-                ? 'Compare your cash with your records'
+                ? 'Hanapin ang nakalimutang gastos'
                 : 'Last check: ${shortDate(check, now)}',
           ),
           loaded ? () => _run(_wallet) : null,

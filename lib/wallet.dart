@@ -5,8 +5,21 @@ import 'expense.dart';
 import 'friend_page.dart';
 import 'theme.dart';
 import 'wallet_data.dart';
+import 'wallet_demo.dart';
+
+/// One question of the check. [none] is the button for "nothing", which the
+/// first question does not have.
+typedef _Question = ({
+  TextEditingController answer,
+  String say,
+  String question,
+  String help,
+  String example,
+  String? none,
+});
 
 /// Compares the cash in your wallet with what the records say it should be.
+/// Asks one question at a time.
 /// Returns a message to show, or null when nothing was saved.
 class WalletScreen extends StatefulWidget {
   const WalletScreen({
@@ -32,11 +45,12 @@ class WalletScreen extends StatefulWidget {
 }
 
 class _WalletScreenState extends State<WalletScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _cash = TextEditingController();
   final _added = TextEditingController();
   final _other = TextEditingController();
 
+  int _step = 0;
+  String? _error;
   bool _busy = false;
 
   /// Everything recorded since the last check.
@@ -56,8 +70,74 @@ class _WalletScreenState extends State<WalletScreen> {
     return double.tryParse(text.isEmpty ? '0' : text);
   }
 
+  List<_Question> _questions() {
+    final last = widget.last;
+    final since = last == null ? '' : shortDate(last.date, DateTime.now());
+    return [
+      (
+        answer: _cash,
+        say: last == null
+            ? 'Unang check mo! Dito tayo magsisimula.'
+            : 'Kunin ang wallet mo, bilangin natin!',
+        question: 'Magkano ang cash mo ngayon?',
+        help: 'Bilangin ang lahat ng bills at coins sa wallet mo.',
+        example: 'May ₱1,000, apat na ₱100 at ₱30 na coins? '
+            'I-type ang 1430.',
+        none: null,
+      ),
+      if (last != null)
+        (
+          answer: _added,
+          say: 'May nadagdag ba sa wallet mo?',
+          question: 'May natanggap ka bang cash mula $since?',
+          help: 'Sahod na cash, withdraw sa ATM, o bigay sa iyo.',
+          example: 'Nag-withdraw ka ng ₱1,000? I-type ang 1000.',
+          none: 'Wala akong natanggap',
+        ),
+      // Without records there is nothing that was not paid in cash.
+      if (_recorded > 0)
+        (
+          answer: _other,
+          say: 'Huling tanong na lang!',
+          question: 'May binayaran ka bang hindi cash?',
+          help: 'Sa ${widget.formatPeso(_recorded)} na na-record mo mula '
+              '$since, magkano ang binayaran sa GCash o card?',
+          example: 'Nag-GCash ka ng ₱400 sa grocery? I-type ang 400.',
+          none: 'Wala, puro cash',
+        ),
+    ];
+  }
+
+  /// What is wrong with the typed amount, or null.
+  String? _problem(_Question q) {
+    final none = q.none;
+    if (q.answer.text.trim().isEmpty) {
+      return none == null
+          ? 'I-type muna ang amount.'
+          : 'I-type ang amount, o i-tap ang "$none".';
+    }
+    final n = _read(q.answer);
+    if (n == null || !n.isFinite || n < 0) return 'Numero lang, 0 o higit pa.';
+    // Half a centavo of room for rounding.
+    if (q.answer == _other && n > _recorded + 0.005) {
+      return 'Hindi puwedeng higit sa ${widget.formatPeso(_recorded)}.';
+    }
+    return null;
+  }
+
+  void _answer(_Question q, {required bool last, bool none = false}) {
+    if (_busy) return;
+    if (none) q.answer.clear(); // read as 0
+    final problem = none ? null : _problem(q);
+    setState(() {
+      _error = problem;
+      if (problem == null && !last) _step++;
+    });
+    if (problem == null && last) _check();
+  }
+
   Future<void> _check() async {
-    if (_busy || !_formKey.currentState!.validate()) return;
+    if (_busy) return;
     _busy = true;
     FocusScope.of(context).unfocus();
     try {
@@ -130,108 +210,93 @@ class _WalletScreenState extends State<WalletScreen> {
     return 'Wallet check saved.';
   }
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    String? hint,
-    bool required = false,
-    double? max,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The field reads the label out itself.
-          ExcludeSemantics(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-          ),
-          if (hint != null) Text(hint),
-          const SizedBox(height: 6),
-          Semantics(
-            label: label,
-            child: TextFormField(
-              controller: controller,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              decoration: InputDecoration(
-                prefixText: '₱ ',
-                filled: true,
-                fillColor: context.colors.key,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              validator: (text) {
-                if (required && (text ?? '').trim().isEmpty) {
-                  return 'Enter an amount';
-                }
-                final n = _read(controller);
-                if (n == null || !n.isFinite || n < 0) return 'Enter 0 or more';
-                // Half a centavo of room for rounding.
-                return max != null && n > max + 0.005
-                    ? 'Not more than ${widget.formatPeso(max)}'
-                    : null;
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _showDemo() => Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const WalletDemo()),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final last = widget.last;
-    final since = last == null ? '' : shortDate(last.date, DateTime.now());
+    final questions = _questions();
+    final q = questions[_step];
+    final last = _step == questions.length - 1;
+    final none = q.none;
 
-    return FriendPage(
-      title: 'Wallet check',
-      message: last == null
-          ? 'Ilagay ang cash mo ngayon. Sa susunod, iko-compare natin.'
-          : 'Bilangin natin ang cash mo, tapos i-compare sa records.',
-      actions: [
-        MainAction(last == null ? 'Save' : 'Check', onPressed: _check),
-      ],
-      children: [
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped || _busy) return;
+        setState(() {
+          _step--;
+          _error = null;
+        });
+      },
+      child: FriendPage(
+        key: ValueKey(_step),
+        title: 'Wallet check',
+        message: q.say,
+        corner: CornerButton('Paano ito?', onPressed: _showDemo),
+        actions: [
+          MainAction(
+            !last
+                ? 'Next'
+                : widget.last == null
+                    ? 'Save'
+                    : 'Tingnan ang result',
+            onPressed: () => _answer(q, last: last),
+          ),
+        ],
+        children: [
+          if (questions.length > 1)
+            Text(
+              'Tanong ${_step + 1} of ${questions.length}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          Text(
+            q.question,
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(q.help, style: const TextStyle(fontSize: 16)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: q.answer,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _answer(q, last: last),
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
+            decoration: InputDecoration(
+              prefixText: '₱ ',
+              hintText: '0',
+              errorText: _error,
+              errorMaxLines: 3,
+              filled: true,
+              fillColor: context.colors.key,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          if (none != null) ...[
+            const SizedBox(height: 10),
+            OtherAction(
+              none,
+              onPressed: () => _answer(q, last: last, none: true),
+            ),
+          ],
+          const SizedBox(height: 14),
+          LinesCard(
             children: [
-              _field(_cash, 'Cash you have now', required: true),
-              if (last != null) ...[
-                _field(
-                  _added,
-                  'Cash received or withdrawn',
-                  hint: 'Since $since, such as sahod o ATM',
-                ),
-                LinesCard(
-                  children: [
-                    ValueLine(
-                      'Recorded since $since',
-                      widget.formatPeso(_recorded),
-                      bold: true,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _field(
-                  _other,
-                  'Part not paid in cash',
-                  hint: 'Such as GCash o card',
-                  max: _recorded,
-                ),
-              ],
+              const Text(
+                'Halimbawa',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Text(q.example),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -293,8 +358,8 @@ class WalletResultScreen extends StatelessWidget {
             ValueLine('Cash received', '+${formatPeso(result.added)}'),
             ValueLine('Cash spending recorded', '−${formatPeso(result.spent)}'),
             const Divider(),
-            ValueLine('Expected cash', formatPeso(result.expected), bold: true),
-            ValueLine('Actual cash', formatPeso(result.actual), bold: true),
+            ValueLine('Dapat na laman', formatPeso(result.expected), bold: true),
+            ValueLine('Binilang mo', formatPeso(result.actual), bold: true),
           ],
         ),
         if (missing > 0) ...[

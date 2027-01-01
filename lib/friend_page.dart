@@ -15,6 +15,7 @@ class FriendPage extends StatelessWidget {
     required this.message,
     required this.children,
     this.actions = const [],
+    this.corner,
   });
 
   final String title;
@@ -22,6 +23,9 @@ class FriendPage extends StatelessWidget {
   final String message;
   final List<Widget> children;
   final List<Widget> actions;
+
+  /// Shown at the end of the top bar.
+  final Widget? corner;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +37,7 @@ class FriendPage extends StatelessWidget {
         backgroundColor: colors.header,
         foregroundColor: colors.onHeader,
         scrolledUnderElevation: 0,
+        actions: [?corner],
       ),
       body: SafeArea(
         top: false,
@@ -74,6 +79,34 @@ class FriendPage extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A text button for the top bar. It shrinks when the text is large.
+class CornerButton extends StatelessWidget {
+  const CornerButton(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 120),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: context.colors.onHeader,
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
         ),
       ),
     );

@@ -166,13 +166,22 @@ void main() {
           );
           await tester.tap(find.text('Open'));
           await tester.pumpAndSettle();
-          expect(find.text('P1850.00'), findsOneWidget);
 
-          await tester.enterText(find.byType(TextFormField).at(0), '1,430');
-          await tester.enterText(find.byType(TextFormField).at(1), '1000');
-          await tester.enterText(find.byType(TextFormField).at(2), '400');
-          await tester.tap(find.text('Check'));
-          await tester.pumpAndSettle();
+          Future<void> answer(String text, String button) async {
+            await tester.enterText(find.byType(TextField), text);
+            await tester.tap(find.text(button));
+            await tester.pumpAndSettle();
+          }
+
+          expect(find.text('Tanong 1 of 3'), findsOneWidget);
+          await answer('', 'Next');
+          expect(find.text('I-type muna ang amount.'), findsOneWidget);
+          await answer('1,430', 'Next');
+          await answer('1000', 'Next');
+          expect(find.textContaining('P1850.00'), findsOneWidget);
+          await answer('9999', 'Tingnan ang result');
+          expect(find.textContaining('Hindi puwedeng higit'), findsOneWidget);
+          await answer('400', 'Tingnan ang result');
 
           expect(find.text('P120.00'), findsOneWidget);
           expect(find.text('P1550.00'), findsOneWidget);
@@ -191,6 +200,67 @@ void main() {
         },
       );
     }
+
+    testWidgets('"Wala" counts as zero, and back keeps the answers', (
+      tester,
+    ) async {
+      screenSize(tester, const Size(412, 915));
+      WalletCheck? saved;
+      await tester.pumpWidget(
+        opener(
+          WalletScreen(
+            last: last,
+            expenses: expenses,
+            formatPeso: peso,
+            save: (check) async => saved = check,
+          ),
+          (_) {},
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      // 2000 minus 1850 is what should be left.
+      await tester.enterText(find.byType(TextField), '150');
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('150'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Wala akong natanggap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wala, puro cash'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ayos! Tugma ang cash at records mo.'), findsOneWidget);
+      expect(saved!.cash, 150);
+      expect(saved!.lastId, 3);
+    });
+
+    testWidgets('The first check only asks for the cash', (tester) async {
+      screenSize(tester, const Size(412, 915));
+      WalletCheck? saved;
+      await tester.pumpWidget(
+        opener(
+          WalletScreen(
+            last: null,
+            expenses: expenses,
+            formatPeso: peso,
+            save: (check) async => saved = check,
+          ),
+          (_) {},
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '500');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(saved!.cash, 500);
+      expect(find.text('Open'), findsOneWidget);
+    });
 
     test('knows when cash matches or is more', () {
       WalletResult result(double actual) =>
