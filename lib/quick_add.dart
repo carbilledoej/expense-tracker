@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'database.dart';
 import 'expense.dart';
+import 'goals.dart' show dayKey;
+import 'repeat.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// A saved expense: a favorite, or a monthly bill with a due day.
+/// A saved expense: a favorite, a monthly bill with a due day, or one that
+/// repeats in another way.
 class Template {
   const Template({
     this.id,
@@ -14,14 +17,59 @@ class Template {
     required this.category,
     this.dueDay,
     this.lastPaid = '',
+    this.repeat,
+    this.doneUntil,
+    this.paused = false,
   });
 
   final int? id;
   final String title;
   final double amount;
   final String category;
-  final int? dueDay; // null means favorite
+  final int? dueDay; // only for monthly bills
   final String lastPaid; // month, such as 2026-12
+
+  /// Null for favorites and for monthly bills, which use [dueDay].
+  final Repeat? repeat;
+
+  /// Everything due up to this day was recorded or skipped.
+  final DateTime? doneUntil;
+  final bool paused;
+
+  /// How it repeats. Null means favorite.
+  Repeat? get rule {
+    final day = dueDay;
+    if (repeat != null || day == null) return repeat;
+    // Any month with 31 days works as the start.
+    return Repeat(start: DateTime(2020, 1, day), unit: RepeatUnit.month);
+  }
+
+  /// The dates that still wait for an answer, oldest first.
+  List<DateTime> dueDates(DateTime now) {
+    final rule = this.rule;
+    if (rule == null || paused) return const [];
+    return rule.dates(after: _handled(rule, now), until: now);
+  }
+
+  /// The next date after today. Null for favorites and paused ones.
+  DateTime? nextDue(DateTime now) {
+    final rule = this.rule;
+    if (rule == null || paused) return null;
+    final handled = _handled(rule, now);
+    return rule.next(handled.isAfter(now) ? handled : now);
+  }
+
+  DateTime _handled(Repeat rule, DateTime now) {
+    if (doneUntil != null) return doneUntil!;
+    if (repeat != null) {
+      final start = rule.start;
+      return DateTime(start.year, start.month, start.day - 1);
+    }
+    // A bill from before version 4.3, such as in an old backup.
+    return lastPaid == monthKey(now)
+        ? DateTime(now.year, now.month + 1, 0)
+        : DateTime(now.year, now.month, 0);
+  }
 
   static String monthKey(DateTime d) => '${d.year}-${d.month}';
 
@@ -38,16 +86,27 @@ class Template {
         'category': category,
         'due_day': dueDay,
         'last_paid': lastPaid,
+        'repeat_rule': repeat?.toText(),
+        'done_until': doneUntil == null ? null : dayKey(doneUntil!),
+        'paused': paused ? 1 : 0,
       };
 
-  factory Template.fromMap(Map<String, Object?> map) => Template(
-        id: map['id'] as int?,
-        title: map['title'] as String,
-        amount: (map['amount'] as num).toDouble(),
-        category: map['category'] as String,
-        dueDay: map['due_day'] as int?,
-        lastPaid: map['last_paid'] as String? ?? '',
-      );
+  factory Template.fromMap(Map<String, Object?> map) {
+    // These are missing in backups from before version 4.3.
+    final rule = map['repeat_rule'] as String?;
+    final done = map['done_until'] as String?;
+    return Template(
+      id: map['id'] as int?,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      dueDay: map['due_day'] as int?,
+      lastPaid: map['last_paid'] as String? ?? '',
+      repeat: rule == null ? null : Repeat.fromText(rule),
+      doneUntil: done == null ? null : DateTime.parse(done),
+      paused: map['paused'] == 1,
+    );
+  }
 }
 
 Future<List<Template>> getTemplates() async {
@@ -67,9 +126,13 @@ Future<void> saveTemplate(Template t) async {
 
 Future<void> markPaid(Template t) async {
   final db = await ExpenseDatabase.instance.database;
+  final now = DateTime.now();
   await db.update(
     'templates',
-    {'last_paid': Template.monthKey(DateTime.now())},
+    {
+      'last_paid': Template.monthKey(now),
+      'done_until': dayKey(DateTime(now.year, now.month + 1, 0)),
+    },
     where: 'id = ?',
     whereArgs: [t.id],
   );
@@ -203,6 +266,11 @@ class _TemplateDialogState extends State<TemplateDialog> {
         category: _category,
         dueDay: _monthly ? int.parse(_day.text.trim()) : null,
         lastPaid: widget.item?.lastPaid ?? '',
+        repeat: widget.item?.repeat,
+        doneUntil: _monthly == (widget.item?.dueDay != null)
+            ? widget.item?.doneUntil
+            : null,
+        paused: widget.item?.paused ?? false,
       ),
     );
   }

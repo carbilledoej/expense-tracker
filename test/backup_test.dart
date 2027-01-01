@@ -8,6 +8,7 @@ import 'package:expense_tracker/goals_data.dart';
 import 'package:expense_tracker/look.dart';
 import 'package:expense_tracker/quick_add.dart';
 import 'package:expense_tracker/reminder.dart';
+import 'package:expense_tracker/repeat.dart';
 import 'package:expense_tracker/safe_file.dart';
 import 'package:expense_tracker/wallet_data.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,13 +33,26 @@ void main() {
         expenses: [lunch, jeep],
         budget: 5000,
         budgets: {'2026-11': 4000, '2026-12': null},
-        templates: const [
-          Template(
+        templates: [
+          const Template(
             title: 'Internet',
             amount: 1500,
             category: 'Bills',
             dueDay: 15,
             lastPaid: '2026-12',
+          ),
+          Template(
+            title: 'Gym',
+            amount: 100,
+            category: 'Others',
+            repeat: Repeat(
+              start: DateTime(2026, 12, 28),
+              unit: RepeatUnit.week,
+              every: 2,
+              weekdays: {5, 1},
+            ),
+            doneUntil: DateTime(2026, 12, 30),
+            paused: true,
           ),
         ],
         goals: const Goals(
@@ -65,8 +79,14 @@ void main() {
     );
     expect(data.budget, 5000);
     expect(data.budgets, {'2026-11': 4000, '2026-12': null});
-    expect(data.templates.single.dueDay, 15);
-    expect(data.templates.single.lastPaid, '2026-12');
+    final [internet, gym] = data.templates;
+    expect(internet.dueDay, 15);
+    expect(internet.lastPaid, '2026-12');
+    expect(internet.repeat, isNull);
+    expect(gym.repeat!.start, DateTime(2026, 12, 28));
+    expect(gym.repeat!.label, 'Every 2 weeks, Mon, Fri');
+    expect(gym.doneUntil, DateTime(2026, 12, 30));
+    expect(gym.paused, isTrue);
     expect(data.goals!.noSpend, {'2026-12-30'});
     expect(data.goals!.limits, {'Food': 3000});
     expect(data.goals!.target, 4);
