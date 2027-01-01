@@ -9,6 +9,7 @@ import 'bill_reminder.dart';
 import 'budget_dialog.dart';
 import 'budget_history.dart';
 import 'database.dart';
+import 'due.dart';
 import 'expense.dart';
 import 'expense_days.dart';
 import 'expense_form.dart';
@@ -28,6 +29,7 @@ import 'quick_add.dart';
 import 'recap.dart';
 import 'recap_data.dart';
 import 'reminder.dart';
+import 'repeat.dart';
 import 'safe_file.dart';
 import 'theme.dart';
 import 'tour.dart';
@@ -452,20 +454,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  List<Template> _due = [];
+  /// What waits for an answer, the longest waiting first. Worked out each
+  /// time, because the app can stay open until the next day.
+  List<Template> get _due {
+    final now = DateTime.now();
+    return [
+      for (final item in _templates)
+        if (item.dueDates(now).isNotEmpty) item,
+    ]..sort(
+        (a, b) => a.dueDates(now).first.compareTo(b.dueDates(now).first),
+      );
+  }
 
-  // Favorites first, then bills by due day.
+  // The day "Mamaya" was tapped. The card is back the next day, or when the
+  // app is opened again.
+  String _dueLater = '';
+
+  // Favorites first, then what repeats.
   List<Template> _templates = [];
 
   Future<void> _loadDue() async {
     try {
-      final now = DateTime.now();
       final all = await getTemplates();
       if (!mounted) return;
-      setState(() {
-        _due = all.where((t) => t.isDue(now)).toList();
-        _templates = all;
-      });
+      setState(() => _templates = all);
       // Bills may have been paid, added or changed.
       syncBillReminders(all);
     } catch (error) {
@@ -473,7 +485,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _openDue() async {
+    // Fixed while the screen is open.
+    final due = _due;
+    final now = DateTime.now();
+    final home = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DueScreen(
+          due: due,
+          now: now,
+          formatPeso: _formatPeso,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (home == true) setState(() => _tab = 0);
+    await _loadExpenses();
+    await _loadDue();
+  }
+
   Future<void> _useTemplate(Template t) async {
+    // Answered on one screen, so the same expense is not recorded twice.
+    if (t.dueDates(DateTime.now()).isNotEmpty) return _openDue();
+
     final saved = await _addExpense(
       Expense(
         title: t.title,
@@ -483,12 +518,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
 
-    if (saved && t.dueDay != null) await _skipBill(t);
-  }
-
-  Future<void> _skipBill(Template t) async {
+    // A bill that is paid early counts for this month. The other repeats
+    // still ask on their own day.
+    if (!saved || t.dueDay == null) return;
     try {
-      await markPaid(t);
+      await answerDue(t, DateTime.now(), const []);
       await _loadDue();
     } catch (error) {
       debugPrint('Bill update error: $error');
@@ -591,6 +625,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           content: ExpenseSaved(_formatPeso(result.expense.amount)),
         ),
       );
+      final repeat = result.repeat;
+      if (repeat != null) await _saveRepeat(result.expense, repeat);
       return true;
     } catch (error) {
       debugPrint('Database saving error: $error');
@@ -598,6 +634,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return false;
       _showMessage('Failed to save expense.');
       return false;
+    }
+  }
+
+  /// The expense itself is already saved at this point.
+  Future<void> _saveRepeat(Expense expense, Repeat repeat) async {
+    try {
+      await saveTemplate(Template.repeating(expense, repeat));
+      await _loadDue();
+    } catch (error) {
+      debugPrint('Repeat saving error: $error');
+      if (mounted) _showMessage('Expense saved, but it will not repeat.');
     }
   }
 
@@ -632,34 +679,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _goalsVersion = 0;
 
   int _tab = 0; // 0 Home, 1 Expenses, 2 Goals
-
-  Widget _dueCard() {
-    return Card(
-      child: Column(
-        children: _due.map((bill) {
-          return ListTile(
-            title: Text('${bill.title} is due'),
-            subtitle: Text(_formatPeso(bill.amount)),
-            onTap: () => _useTemplate(bill),
-            leading: CategoryIcon(bill.category),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: () => _skipBill(bill),
-                  child: const Text('Skip'),
-                ),
-                FilledButton(
-                  onPressed: () => _useTemplate(bill),
-                  child: const Text('Pay'),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
 
   Widget _monthPicker(AppColors colors) {
     return Row(
@@ -815,6 +834,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
+    final due = _due;
     return HomeView(
       expenses: _expenses,
       budget: _budget,
@@ -824,7 +844,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       templates: _templates,
       onTemplate: _useTemplate,
       noSpend: _noSpend,
-      dueBills: _due.isEmpty ? null : _dueCard(),
+      dueCard: due.isEmpty || _dueLater == dayKey(DateTime.now())
+          ? null
+          : DueCard(
+              due: due,
+              onOpen: _openDue,
+              onLater: () =>
+                  setState(() => _dueLater = dayKey(DateTime.now())),
+            ),
       // One card at a time: the guide, then the recap, then the budget.
       guideCard: _guideSeen == false
           ? GuideCard(onShow: _showGuide, onDismiss: _dismissGuide)

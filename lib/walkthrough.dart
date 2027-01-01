@@ -12,7 +12,7 @@ const _bold = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
 const _pages = [
   (title: 'Add an expense', say: 'I-tap ang Save, try mo!'),
   (title: 'Set a budget', say: 'May budget? Kita mo agad ang natitira.'),
-  (title: 'Quick Add and bills', say: 'Sige, one tap lang!'),
+  (title: 'Favorites and bills', say: 'Sige, one tap lang!'),
   (title: 'Goals', say: 'Every small win counts!'),
   (title: 'Your friend', say: 'Sino ang guide mo?'),
 ];

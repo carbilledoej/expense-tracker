@@ -27,6 +27,13 @@ Template bill({
       paused: paused,
     );
 
+/// How bills were due before version 4.3.
+bool oldIsDue(Template t, DateTime now) {
+  if (t.lastPaid == Template.monthKey(now)) return false;
+  final lastDay = DateTime(now.year, now.month + 1, 0).day;
+  return now.day >= t.dueDay!.clamp(1, lastDay);
+}
+
 void main() {
   // A Friday.
   final start = DateTime(2027, 1, 1, 14, 30);
@@ -169,7 +176,7 @@ void main() {
             final now = DateTime(2027, 2, d, 20);
             expect(
               old.dueDates(now).isNotEmpty,
-              old.isDue(now),
+              oldIsDue(old, now),
               reason: 'day $day, paid "$paid", on $d February',
             );
           }

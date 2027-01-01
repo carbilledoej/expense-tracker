@@ -19,7 +19,7 @@ class HomeView extends StatelessWidget {
     this.budgets = const {},
     required this.formatPeso,
     required this.onQuickAdd,
-    this.dueBills,
+    this.dueCard,
     this.budgetPrompt,
     this.recapCard,
     this.guideCard,
@@ -47,7 +47,9 @@ class HomeView extends StatelessWidget {
   final BudgetHistory budgets;
   final String Function(double) formatPeso;
   final VoidCallback onQuickAdd;
-  final Widget? dueBills;
+
+  /// Asks about what is due.
+  final Widget? dueCard;
   final Widget? budgetPrompt;
 
   /// Offers the walkthrough once.
@@ -73,7 +75,7 @@ class HomeView extends StatelessWidget {
         budget: isCurrent ? budget : plannedBudget(budgets, month),
       );
 
-  /// A round shortcut under Quick Add.
+  /// A round shortcut under Favorites.
   Widget _shortcut(Widget icon, String label, VoidCallback onTap) {
     return SizedBox(
       width: 76,
@@ -182,11 +184,19 @@ class HomeView extends StatelessWidget {
                 budgetPrompt!,
                 const SizedBox(height: 12),
               ],
-              if (dueBills != null) ...[
-                const SectionTitle('Bills Due'),
-                dueBills!,
-              ],
-              const SectionTitle('Quick Add'),
+              ?dueCard,
+              const SectionTitle('Favorites'),
+              Transform.translate(
+                // Closer to its title.
+                offset: const Offset(0, -8),
+                child: Text(
+                  'I-tap para mabilis ma-record ang lagi mong gastos.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
               TourTarget(
                 TourSpot.quickAdd,
                 child: Row(

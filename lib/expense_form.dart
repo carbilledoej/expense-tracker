@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'expense.dart';
 import 'mascot.dart';
+import 'repeat.dart';
+import 'repeat_sheet.dart';
 import 'season_scene.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// What the form screen sends back to the dashboard.
-typedef FormResult = ({Expense expense, bool delete});
+/// [repeat] is only set for a new expense that repeats.
+typedef FormResult = ({Expense expense, bool delete, Repeat? repeat});
 
 const backspaceKey = '<';
 
@@ -67,6 +70,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   bool _replaceAmount = false;
   bool _showError = false;
 
+  RepeatChoice _repeat = const RepeatChoice();
+
   /// The friend jumps as soon as there is an amount to save.
   Mood get _mood {
     if (_showError) return Mood.worried;
@@ -74,6 +79,9 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   }
 
   bool get _isEditing => widget.expense?.id != null;
+
+  /// Favorites and bills are already saved, so they are not repeated again.
+  bool get _canRepeat => widget.expense == null;
 
   @override
   void initState() {
@@ -153,7 +161,11 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       date: _date,
     );
 
-    Navigator.pop<FormResult>(context, (expense: expense, delete: false));
+    Navigator.pop<FormResult>(context, (
+      expense: expense,
+      delete: false,
+      repeat: _canRepeat ? _repeat.from(_date) : null,
+    ));
   }
 
   Future<void> _confirmDelete() async {
@@ -179,7 +191,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    Navigator.pop<FormResult>(context, (expense: expense, delete: true));
+    Navigator.pop<FormResult>(
+      context,
+      (expense: expense, delete: true, repeat: null),
+    );
   }
 
   Widget _header(AppColors colors) {
@@ -340,6 +355,54 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     );
   }
 
+  /// Shows how it repeats, and opens the choices.
+  Widget _repeatRow(AppColors colors) {
+    final rule = _repeat.from(_date);
+    final radius = BorderRadius.circular(20);
+    const bold = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+
+    return Semantics(
+      button: true,
+      child: Material(
+        color: rule == null ? colors.card : colors.key,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () {
+            _titleFocus.unfocus();
+            pickRepeat(
+              context,
+              date: _date,
+              choice: _repeat,
+              onChanged: (value) => setState(() => _repeat = value),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                const Icon(Icons.repeat),
+                const SizedBox(width: 12),
+                const Text('Ulitin?', style: bold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    rule?.label ?? 'One time',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: bold,
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _padKey(String key) {
     final isBackspace = key == backspaceKey;
     return PadKey(
@@ -434,6 +497,11 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                         ],
                       ),
                     ),
+                    if (_canRepeat)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        child: _repeatRow(colors),
+                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                       child: GridView.count(

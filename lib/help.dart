@@ -64,10 +64,11 @@ final _sections = <(String, List<_Tip>)>[
           'Para palitan ang season at friend.'),
       _tip(Icons.credit_card, 'Spending card',
           'I-tap para i-set o baguhin ang budget.'),
-      _tip(Icons.more_horiz, 'Quick Add, More o Set up',
+      _tip(Icons.more_horiz, 'Favorites, More o Set up',
           'One tap para sa lagi mong gastos.'),
-      _tip(Icons.receipt_long, 'Bills Due',
-          'Pay: ire-record. Skip: hide muna this month.'),
+      _tip(Icons.receipt_long, 'Due na',
+          'Tingnan: i-record o i-skip ang due. Mamaya: itago muna '
+              'hanggang bukas.'),
       _tip(Icons.bar_chart, 'Graph',
           'I-tap ang month para makita ang amounts. Pili ng 3 to 24 months.'),
       (
@@ -86,6 +87,8 @@ final _sections = <(String, List<_Tip>)>[
       _tip(Icons.category, 'Category', 'Piliin kung saan napunta ang pera.'),
       _tip(Icons.calendar_today, 'Today, Yesterday, Pick date',
           'Kailan mo ginastos.'),
+      _tip(Icons.repeat, 'Ulitin?',
+          'Para sa gastos na umuulit. Tatanungin ka muna pag due na.'),
       _tip(Icons.delete, 'Delete',
           'Lalabas pag nag-e-edit. Magtatanong muna.'),
     ],

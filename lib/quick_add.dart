@@ -48,21 +48,59 @@ class Template {
   List<DateTime> dueDates(DateTime now) {
     final rule = this.rule;
     if (rule == null || paused) return const [];
-    return rule.dates(after: _handled(rule, now), until: now);
+    return rule.dates(after: handledUntil(now), until: now);
   }
 
   /// The next date after today. Null for favorites and paused ones.
   DateTime? nextDue(DateTime now) {
     final rule = this.rule;
     if (rule == null || paused) return null;
-    final handled = _handled(rule, now);
+    final handled = handledUntil(now);
     return rule.next(handled.isAfter(now) ? handled : now);
   }
 
-  DateTime _handled(Repeat rule, DateTime now) {
-    if (doneUntil != null) return doneUntil!;
-    if (repeat != null) {
-      final start = rule.start;
+  /// An expense that was just saved and repeats from its date.
+  factory Template.repeating(Expense expense, Repeat rule) {
+    // Plain Monthly is a monthly bill, so the bill reminders cover it.
+    final monthly = rule.kind == RepeatKind.monthly;
+    final item = Template(
+      title: expense.title,
+      amount: expense.amount,
+      category: expense.category,
+      dueDay: monthly ? rule.start.day : null,
+      repeat: monthly ? null : rule,
+    );
+    return item._with(doneUntil: item.answered(expense.date));
+  }
+
+  Template _with({required DateTime doneUntil}) => Template(
+        id: id,
+        title: title,
+        amount: amount,
+        category: category,
+        dueDay: dueDay,
+        lastPaid: lastPaid,
+        repeat: repeat,
+        doneUntil: doneUntil,
+        paused: paused,
+      );
+
+  /// The new [doneUntil] after everything up to [day] was recorded or
+  /// skipped. A monthly bill is done for that whole month, also when it is
+  /// paid early.
+  DateTime answered(DateTime day) {
+    final until =
+        dueDay == null ? day : DateTime(day.year, day.month + 1, 0);
+    final done = doneUntil;
+    return done != null && done.isAfter(until) ? done : until;
+  }
+
+  /// The last day that needs no answer anymore.
+  DateTime handledUntil(DateTime now) {
+    final done = doneUntil;
+    if (done != null) return done;
+    final start = repeat?.start;
+    if (start != null) {
       return DateTime(start.year, start.month, start.day - 1);
     }
     // A bill from before version 4.3, such as in an old backup.
@@ -72,13 +110,6 @@ class Template {
   }
 
   static String monthKey(DateTime d) => '${d.year}-${d.month}';
-
-  bool isDue(DateTime now) {
-    if (dueDay == null || lastPaid == monthKey(now)) return false;
-    // Day 31 falls on the last day of shorter months.
-    final lastDay = DateTime(now.year, now.month + 1, 0).day;
-    return now.day >= dueDay!.clamp(1, lastDay);
-  }
 
   Map<String, Object?> toMap() => {
         'title': title,
@@ -111,31 +142,67 @@ class Template {
 
 Future<List<Template>> getTemplates() async {
   final db = await ExpenseDatabase.instance.database;
-  final rows = await db.query('templates', orderBy: 'due_day, title');
+  // Favorites first, then monthly bills by due day, then the other repeats.
+  final rows = await db.query(
+    'templates',
+    orderBy: 'repeat_rule IS NOT NULL, due_day, title',
+  );
   return rows.map(Template.fromMap).toList();
 }
 
 Future<void> saveTemplate(Template t) async {
   final db = await ExpenseDatabase.instance.database;
+  final map = t.toMap();
+  if (t.rule != null && t.doneUntil == null) {
+    // Written down, so it stays due after the month ends.
+    map['done_until'] = dayKey(t.handledUntil(DateTime.now()));
+  }
   if (t.id == null) {
-    await db.insert('templates', t.toMap());
+    await db.insert('templates', map);
   } else {
-    await db.update('templates', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
+    await db.update('templates', map, where: 'id = ?', whereArgs: [t.id]);
   }
 }
 
-Future<void> markPaid(Template t) async {
+/// Records [expenses] and marks [t] as answered up to [day]. Without
+/// expenses it is skipped. All of it is saved, or none.
+/// Returns the IDs of the new expenses, for [undoAnswer].
+Future<List<int>> answerDue(
+  Template t,
+  DateTime day,
+  List<Expense> expenses,
+) async {
   final db = await ExpenseDatabase.instance.database;
-  final now = DateTime.now();
-  await db.update(
-    'templates',
-    {
-      'last_paid': Template.monthKey(now),
-      'done_until': dayKey(DateTime(now.year, now.month + 1, 0)),
-    },
-    where: 'id = ?',
-    whereArgs: [t.id],
-  );
+  return db.transaction((txn) async {
+    final ids = <int>[
+      for (final expense in expenses)
+        await txn.insert('expenses', expense.toMap()),
+    ];
+    await txn.update(
+      'templates',
+      {'done_until': dayKey(t.answered(day))},
+      where: 'id = ?',
+      whereArgs: [t.id],
+    );
+    return ids;
+  });
+}
+
+/// Takes back an answer: removes only the expenses it added, and [t], as it
+/// was before the answer, is due again.
+Future<void> undoAnswer(Template t, List<int> ids) async {
+  final db = await ExpenseDatabase.instance.database;
+  await db.transaction((txn) async {
+    for (final id in ids) {
+      await txn.delete('expenses', where: 'id = ?', whereArgs: [id]);
+    }
+    await txn.update(
+      'templates',
+      {'done_until': dayKey(t.handledUntil(DateTime.now()))},
+      where: 'id = ?',
+      whereArgs: [t.id],
+    );
+  });
 }
 
 /// Lists saved expenses. Tapping one returns it to the dashboard.
@@ -183,6 +250,13 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         await db.delete('templates', where: 'id = ?', whereArgs: [item.id]);
       });
 
+  static String _howOften(Template item) {
+    final day = item.dueDay;
+    return day == null
+        ? item.rule?.label ?? 'Favorite'
+        : 'Monthly, day $day';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -201,8 +275,8 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                   leading: CategoryIcon(item.category),
                   title: Text(item.title),
                   subtitle: Text(
-                    '₱${item.amount.toStringAsFixed(2)} • '
-                    '${item.dueDay == null ? 'Favorite' : 'Monthly, day ${item.dueDay}'}',
+                    '₱${item.amount.toStringAsFixed(2)} '
+                    '• ${_howOften(item)}',
                   ),
                   onTap: () => Navigator.pop(context, item),
                   trailing: PopupMenuButton<String>(
@@ -266,8 +340,9 @@ class _TemplateDialogState extends State<TemplateDialog> {
         category: _category,
         dueDay: _monthly ? int.parse(_day.text.trim()) : null,
         lastPaid: widget.item?.lastPaid ?? '',
-        repeat: widget.item?.repeat,
-        doneUntil: _monthly == (widget.item?.dueDay != null)
+        // The switch replaces any other way to repeat.
+        repeat: _monthly ? null : widget.item?.repeat,
+        doneUntil: _monthly || widget.item?.repeat != null
             ? widget.item?.doneUntil
             : null,
         paused: widget.item?.paused ?? false,

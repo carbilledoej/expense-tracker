@@ -24,7 +24,7 @@ enum TourTab {
         text: 'I-tap ako para palitan ang season at friend.'),
     (spot: TourSpot.spending, title: 'Spending card',
         text: 'Dito ang nagastos at natitira. I-tap para mag-set ng budget.'),
-    (spot: TourSpot.quickAdd, title: 'Quick Add',
+    (spot: TourSpot.quickAdd, title: 'Favorites',
         text: 'Lagi mong gastos? One tap lang.'),
     (spot: TourSpot.budget, title: 'Budget',
         text: 'Dito i-set ang monthly budget mo.'),

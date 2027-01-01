@@ -57,14 +57,15 @@ List<BillAlert> billAlerts(
   final alerts = <BillAlert>[];
   for (final bill in templates) {
     final day = bill.dueDay;
-    if (day == null) continue;
+    if (day == null || bill.paused) continue;
+    final handled = bill.handledUntil(now);
 
     for (var i = 0; i < months; i++) {
-      // Paid or skipped this month.
-      if (i == 0 && bill.lastPaid == Template.monthKey(now)) continue;
       // Day 31 falls on the last day of shorter months.
       final lastDay = DateTime(now.year, now.month + i + 1, 0).day;
       final due = DateTime(now.year, now.month + i, day.clamp(1, lastDay));
+      // Already paid or skipped.
+      if (!due.isAfter(handled)) continue;
       final at = DateTime(
         due.year,
         due.month,

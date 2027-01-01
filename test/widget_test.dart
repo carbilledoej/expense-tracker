@@ -49,7 +49,7 @@ void main() {
     expect(find.text(moodMessage(Mood.sad)), findsOneWidget);
   });
 
-  testWidgets('Quick Add on Home shows favorites and bills', (tester) async {
+  testWidgets('Favorites on Home shows favorites and bills', (tester) async {
     tester.view.physicalSize = const Size(360, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,6 +87,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(
+      find.text('I-tap para mabilis ma-record ang lagi mong gastos.'),
+      findsOneWidget,
+    );
     expect(find.text('Lunch'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
     await tester.tap(find.text('Electric'));
